@@ -22,6 +22,7 @@ struct CreateProfileUIArgs {
   bool migration = false;
   char gamertag[16] = {};
   bool valid_gamertag = false;
+  bool live_enabled = true;
 };
 
 class CreateProfileUI final : public XamDialog {

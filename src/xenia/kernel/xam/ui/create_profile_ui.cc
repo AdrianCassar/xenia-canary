@@ -36,8 +36,14 @@ void CreateProfileFromArgs(Emulator* emulator, CreateProfileUIArgs& args) {
   // The first profile is signed in automatically.
   const bool autologin = profile_manager->GetAccountCount() == 0;
 
+  uint32_t reserved_flags = 0;
+
+  if (args.live_enabled) {
+    reserved_flags |= X_XAMACCOUNTINFO::AccountReservedFlags::kLiveEnabled;
+  }
+
   if (!profile_manager->CreateProfile(std::string(args.gamertag), autologin,
-                                      args.migration)) {
+                                      args.migration, reserved_flags)) {
     return;
   }
 
@@ -88,6 +94,8 @@ bool xeDrawCreateProfile(xe::ui::ImGuiDrawer* imgui_drawer, Emulator* emulator,
                      "Up to 15 letters, numbers and single spaces, "
                      "starting with a letter.");
   ImGui::PopTextWrapPos();
+
+  ImGui::Checkbox("Xbox Live Enabled", &args.live_enabled);
 
   ImGui::Spacing();
 
