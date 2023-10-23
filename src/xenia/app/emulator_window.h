@@ -83,7 +83,6 @@ class EmulatorWindow {
   void ShutdownGraphicsSystemPresenterPainting();
 
   void OnEmulatorInitialized();
-  void DeleteAllSessions();
 
   xe::X_STATUS RunTitle(const std::filesystem::path& path_to_file);
   // Replaces the exited title with the one it requested through XAM.
