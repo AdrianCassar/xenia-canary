@@ -31,6 +31,11 @@ const std::wregex& FormatSpecifierReplaceFragmentRegex() {
   return regex;
 }
 
+const std::wregex& ConsecutiveNewlinesRegex() {
+  static const std::wregex regex(LR"(\n+)");
+  return regex;
+}
+
 }  // namespace
 
 AttributeStringFormatter::~AttributeStringFormatter() {}
@@ -43,6 +48,20 @@ AttributeStringFormatter::AttributeStringFormatter(
   title_xlast_ = title_xlast;
 
   presence_string_ = u"";
+
+  // 58410A3B presence string contains a lot of consecutive newlines replace
+  // with a single newline.
+  std::wstring unformated_attribute_string =
+      std::wstring(attribute_string_.begin(), attribute_string_.end());
+
+  if (std::regex_search(unformated_attribute_string,
+                        ConsecutiveNewlinesRegex())) {
+    auto formatted_attribute_string = std::regex_replace(
+        unformated_attribute_string, ConsecutiveNewlinesRegex(), L"\n");
+
+    attribute_string_ = std::u16string(formatted_attribute_string.begin(),
+                                       formatted_attribute_string.end());
+  }
 
   if (!ParseAttributeString()) {
     return;
