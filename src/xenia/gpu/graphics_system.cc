@@ -358,6 +358,7 @@ void GraphicsSystem::OnHostGpuLossFromAnyThread(bool is_responsible,
   config::SaveConfig();
 
   xe::kernel::XLiveAPI::DeleteAllSessionsByMac();
+  kernel_state()->xam_state()->StopPeriodicMaintenance();
 
   constexpr std::string_view kMessage =
       "Graphics device lost (probably due to an internal error)";
