@@ -7,7 +7,12 @@
  ******************************************************************************
  */
 
+#include <memory>
+
+#include "xenia/kernel/xam/ui/create_profile_ui.h"
 #include "xenia/kernel/xam/ui/signin_ui.h"
+
+#include "xenia/kernel/XLiveAPI.h"
 
 namespace xe {
 namespace kernel {
@@ -25,6 +30,14 @@ SigninUI::SigninUI(xe::ui::ImGuiDrawer* imgui_drawer,
       title_("Sign In") {
   if (flags_ & X_UI_FLAGS_ONLINEENABLED) {
     title_ = "Sign In - Xbox Live Enabled Profiles";
+  }
+
+  const auto gamerpic_key = CreateProfileUI::GetDefaultGamerPictureKey();
+
+  if (gamerpic_key.has_value()) {
+    create_profile_args_.gamerpic_key = gamerpic_key;
+    create_profile_args_.downloaded_gamerpics =
+        XLiveAPI::DownloadCompleteGamerpic(gamerpic_key.value());
   }
 }
 
