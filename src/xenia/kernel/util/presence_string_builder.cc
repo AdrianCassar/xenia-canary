@@ -22,12 +22,12 @@ namespace util {
 namespace {
 
 const std::regex& PresenceIdExtractFromSpecifierRegex() {
-  static const std::regex regex(R"((\{c(\d+)\})|(\{p(0x\d+)\}))");
+  static const std::regex regex(R"((\{c(\d+)\})|(\{p0x([0-9a-fA-F]{8})\}))");
   return regex;
 }
 
 const std::wregex& FormatSpecifierReplaceFragmentRegex() {
-  static const std::wregex regex(LR"(\{c\d+\}|\{p0x\d+\})");
+  static const std::wregex regex(LR"(\{c\d+\}|\{p0x[0-9a-fA-F]{8}\})");
   return regex;
 }
 
