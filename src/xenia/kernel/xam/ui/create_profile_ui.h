@@ -12,6 +12,8 @@
 
 #include "xenia/kernel/xam/xam_ui.h"
 
+#include <future>
+
 namespace xe {
 namespace kernel {
 namespace xam {
@@ -21,8 +23,12 @@ struct CreateProfileUIArgs {
   bool dialog_open = false;
   bool migration = false;
   char gamertag[16] = {};
-  bool valid_gamertag = false;
   bool live_enabled = true;
+  bool valid_gamertag = false;
+  std::shared_future<std::pair<std::vector<uint8_t>, std::vector<uint8_t>>>
+      downloaded_gamerpics;
+  std::unique_ptr<xe::ui::ImmediateTexture> big_gamerpic_texture;
+  std::optional<GamerPictureKey> gamerpic_key;
 };
 
 class CreateProfileUI final : public XamDialog {
@@ -31,12 +37,17 @@ class CreateProfileUI final : public XamDialog {
                   bool with_migration = false)
       : XamDialog(imgui_drawer), emulator_(emulator) {
     create_profile_args_.migration = with_migration;
+    Initalize();
   }
 
   ~CreateProfileUI() = default;
 
+  static std::optional<GamerPictureKey> GetDefaultGamerPictureKey();
+
  private:
   void OnDraw(ImGuiIO& io) override;
+
+  void Initalize();
 
   Emulator* emulator_;
   CreateProfileUIArgs create_profile_args_ = {};
