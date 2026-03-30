@@ -357,7 +357,7 @@ void GraphicsSystem::OnHostGpuLossFromAnyThread(bool is_responsible,
 
   config::SaveConfig();
 
-  xe::kernel::XLiveAPI::DeleteAllSessionsByMac();
+  kernel_state()->GetXboxLiveAPI()->DeleteAllSessionsByMac();
   kernel_state()->xam_state()->StopPeriodicMaintenance();
 
   constexpr std::string_view kMessage =
