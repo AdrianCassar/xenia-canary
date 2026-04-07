@@ -577,7 +577,7 @@ dword_result_t NetDll_WSAWaitForMultipleEvents_entry(dword_t num_events,
   while (true) {
     result = xboxkrnl::xeNtWaitForMultipleObjectsEx(
         num_events, events, wait_all_, X_KPROCESSOR_MODE::UserMode, alertable,
-        &timeout_wait);
+        timeout != -1 ? &timeout_wait : nullptr);
 
     if (XFAILED(result)) {
       uint32_t error = xboxkrnl::xeRtlNtStatusToDosError(result);
