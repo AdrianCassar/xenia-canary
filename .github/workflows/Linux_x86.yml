@@ -12,10 +12,6 @@ on:
         required: true
         type: string
 
-env:
-  # Pinned so the cache below refreshes whenever this is bumped.
-  LINUXDEPLOY_VERSION: 1-alpha-20251107-1
-
 jobs:
   build:
     name: Build
@@ -34,19 +30,12 @@ jobs:
           path: ~/vulkan-sdk
           key: ${{ runner.os }}-vulkan-sdk-latest
 
-      - name: Cache linuxdeploy tools
-        id: cache-linuxdeploy
-        uses: actions/cache@v6
-        with:
-          path: ~/linuxdeploy
-          key: ${{ runner.os }}-linuxdeploy-${{ env.LINUXDEPLOY_VERSION }}
-
       - name: Setup build environment
         run: |-
           UBUNTU_BASE=$(lsb_release -cs)
           wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc
           sudo apt-add-repository "deb https://apt.llvm.org/${UBUNTU_BASE}/ llvm-toolchain-${UBUNTU_BASE}-${{ inputs.llvm_version }} main"
-          # The AppImage is built on an old LTS to keep its glibc floor low, but
+          # The build runs on an old LTS to keep its glibc floor low, but
           # that LTS ships a libstdc++ too old for std::format, so take GCC 14's.
           sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
           sudo apt-get -y update
@@ -60,14 +49,6 @@ jobs:
           sudo update-alternatives --install /usr/bin/lld        lld        /usr/bin/lld-${{ inputs.llvm_version }}        200
           sudo update-alternatives --install /usr/bin/ld.lld     ld.lld     /usr/bin/ld.lld-${{ inputs.llvm_version }}     200
           sudo update-alternatives --install /usr/bin/llvm-nm    llvm-nm    /usr/bin/llvm-nm-${{ inputs.llvm_version }}    200
-
-          # Download linuxdeploy tools if not cached
-          if [ "${{ steps.cache-linuxdeploy.outputs.cache-hit }}" != "true" ]; then
-            mkdir -p ~/linuxdeploy
-            wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/${LINUXDEPLOY_VERSION}/linuxdeploy-x86_64.AppImage -O ~/linuxdeploy/linuxdeploy
-            chmod +x ~/linuxdeploy/linuxdeploy
-          fi
-          echo "${HOME}/linuxdeploy" >> $GITHUB_PATH
 
       - name: Install Vulkan SDK
         run: |-
@@ -111,7 +92,7 @@ jobs:
         env:
           CC: clang-${{ inputs.llvm_version }}
           CXX: clang++-${{ inputs.llvm_version }}
-          # Link the C++ runtime statically so the AppImage doesn't need the
+          # Link the C++ runtime statically so the binary doesn't need the
           # GLIBCXX version of the PPA's libstdc++ on the user's system.
           LDFLAGS: -static-libstdc++ -static-libgcc
         run: |-
@@ -127,15 +108,14 @@ jobs:
           path: ~/thinlto-cache
           key: ${{ runner.os }}-thinlto-${{ inputs.llvm_version }}-${{ github.run_id }}
 
-      - name: Prepare AppImage
+      - name: Prepare Artifacts
         id: prepare_artifacts
         run: |-
-          binary=build/bin/Linux/Release/xenia_canary
+          binary=build/bin/Linux/Release/xenia_canary_netplay
           if [ $(stat -c%s $binary) -le 100000 ]; then
             echo "::error::Binary is too small."
             exit 1
           fi
-          chmod +x $binary
 
           glibc_floor=$(objdump -T $binary | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n1)
           echo "Requires ${glibc_floor}"
@@ -144,41 +124,16 @@ jobs:
             exit 1
           fi
 
-          # Set up AppDir structure
-          APPDIR=artifacts/xenia_canary
-          mkdir -p ${APPDIR}/usr/bin
-          # Install icons
-          for size in 16 32 48 64 128 256 512 1024; do
-            mkdir -p ${APPDIR}/usr/share/icons/hicolor/${size}x${size}/apps
-            cp assets/icon/${size}.png ${APPDIR}/usr/share/icons/hicolor/${size}x${size}/apps/xenia_canary.png
-          done
-
-          # Copy any extra runtime data directories alongside the binary
-          find build/bin/Linux/Release -maxdepth 1 -type d ! -name Release -exec cp -r {} ${APPDIR}/usr/bin/ \;
-
-          artifact=xenia_canary_linux.AppImage
-          export LDAI_OUTPUT=$artifact
-
-          # Build AppImage with linuxdeploy (requires absolute paths)
-          linuxdeploy --appdir $APPDIR \
-            --executable $binary \
-            --desktop-file ${GITHUB_WORKSPACE}/assets/xenia_canary.desktop \
-            --icon-file ${GITHUB_WORKSPACE}/assets/icon/256.png \
-            --output appimage
-
-          if [ ! -f "$artifact" ]; then
-            echo "::error::$artifact not found after linuxdeploy"
-            exit 1
-          fi
-
-          chmod +x $artifact
-          echo "path=$artifact" >> $GITHUB_OUTPUT
+          path="artifacts/release"
+          mkdir -p $path
+          cp LICENSE $path/LICENSE
+          cp "$binary" $path/xenia_canary_netplay
+          echo "path=$path" >> $GITHUB_OUTPUT
 
       - name: Upload Xenia Canary artifact
         if: ${{ steps.prepare_artifacts.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
+          name: xenia_canary_netplay_linux.zip
           path: ${{ steps.prepare_artifacts.outputs.path }}
           if-no-files-found: error
-          retention-days: 7
-          archive: false
