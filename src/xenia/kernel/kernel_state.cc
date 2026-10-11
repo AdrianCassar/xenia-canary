@@ -993,6 +993,7 @@ void KernelState::TerminateTitle() {
 
   WaitForTerminatingThread();
 
+  xam_state_->StopPeriodicMaintenance();
   xmp_volume_patch_.reset();
 
   // Stop host systems from calling into title code before it is unloaded.
