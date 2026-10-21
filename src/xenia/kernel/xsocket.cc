@@ -140,6 +140,11 @@ int XSocket::Initialize(AddressFamily af, Type type, Protocol proto) {
 }
 
 int XSocket::Close() {
+  // Already closed when the title exited.
+  if (socket_closed_) {
+    return X_ERROR_SUCCESS;
+  }
+
   // A pending send ends with WSAESHUTDOWN rather than WSAECANCELLED.
   CancelOverlappedIO(X_WSA_ERROR::X_WSAESHUTDOWN);
 
