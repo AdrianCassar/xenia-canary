@@ -58,8 +58,6 @@ DEFINE_bool(
     "Store user data on backend (not recommended), otherwise fallback locally.",
     "Live");
 
-DEFINE_bool(xhttp, false, "Toggles XHTTP.", "Live");
-
 DEFINE_int32(discord_presence_user_index, 0,
              "User profile index used for Discord rich presence [0, 3].",
              "Live");
@@ -332,6 +330,9 @@ bool XLiveAPI::SelectNetworkMode(uint32_t mode) {
 
   RefreshNetworkMode(lan_limit);
 
+  // The server may not have been reachable at launch.
+  DownloadHostRedirects();
+
   const bool switched_mode = cvars::network_mode == mode;
 
   if (switched_mode) {
@@ -340,8 +341,6 @@ bool XLiveAPI::SelectNetworkMode(uint32_t mode) {
 
   return switched_mode;
 }
-
-void XLiveAPI::SetXHttp(bool state) const { OVERRIDE_bool(xhttp, state); }
 
 void XLiveAPI::SetBindInterface(bool state) const {
   OVERRIDE_bool(bind_interface, state);
@@ -883,6 +882,38 @@ void XLiveAPI::DownloadPortMappings() {
 
   XELOGI("Requested Port Mappings");
   return;
+}
+
+void XLiveAPI::DownloadHostRedirects() {
+  if (!IsConnectedToServer()) {
+    return;
+  }
+
+  const std::string endpoint = BuildEndpoint(
+      fmt::format("title/{:08X}/hosts", kernel_state()->title_id()));
+
+  constexpr uint32_t timeout_seconds = 5;
+
+  std::unique_ptr<HTTPResponseObjectJSON> response =
+      Get(endpoint, timeout_seconds);
+
+  if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
+    XELOGE("DownloadHostRedirects error message: {}", response->Message());
+    return;
+  }
+
+  HostRedirectsObjectJSON redirects;
+
+  if (!redirects.Deserialize(response->RawResponse().response)) {
+    XELOGE("Failed to load Host Redirects: expected a JSON object");
+    return;
+  }
+
+  for (const auto& [host, target] : redirects.HostRedirects()) {
+    SetHostRedirect(host, target);
+  }
+
+  XELOGI("Requested {} Host Redirects", redirects.HostRedirects().size());
 }
 
 // Register player on the backend
@@ -1922,6 +1953,30 @@ void XLiveAPI::ResetTitleState() {
   offers_cached_ = false;
   offers_.clear();
   qos_payload_cache_.clear();
+}
+
+void XLiveAPI::ClearHostRedirects() {
+  std::lock_guard<std::mutex> lock(host_redirects_mutex_);
+  host_redirects_.clear();
+}
+
+std::string XLiveAPI::GetHostRedirect(const std::string& host) {
+  std::lock_guard<std::mutex> lock(host_redirects_mutex_);
+
+  const auto redirect = host_redirects_.find(xe::string_util::lower_ansi(host));
+
+  if (redirect == host_redirects_.end()) {
+    return "";
+  }
+
+  return redirect->second;
+}
+
+void XLiveAPI::SetHostRedirect(const std::string& host,
+                               const std::string& target) {
+  std::lock_guard<std::mutex> lock(host_redirects_mutex_);
+
+  host_redirects_[xe::string_util::lower_ansi(host)] = target;
 }
 
 std::unique_ptr<ServicesObjectJSON> XLiveAPI::GetServices() {

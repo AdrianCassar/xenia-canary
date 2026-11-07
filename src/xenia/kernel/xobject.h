@@ -129,7 +129,10 @@ class XObject {
     SymbolicLink,
     Thread,
     Timer,
-    Device
+    Device,
+    // XHTTP handles are plain heap objects with no dispatcher header, however
+    // we will make it an XObject.
+    Http
   };
 
   static bool HasDispatcherHeader(Type type) {

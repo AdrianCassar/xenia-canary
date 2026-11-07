@@ -14,6 +14,7 @@
 #include "xenia/kernel/util/friends_util.h"
 #include "xenia/kernel/util/guest_string_writer.h"
 #include "xenia/kernel/xam/online_schema.h"
+#include "xenia/kernel/xhttp/xhttp.h"
 #include "xenia/kernel/xsession.h"
 
 namespace xe {
@@ -267,7 +268,10 @@ void XamState::OnTitleTerminated() const {
 
   kernel_state_->GetXboxLiveAPI()->DeleteSessionsAsync(hosted_session_ids);
   kernel_state_->GetXboxLiveAPI()->ResetTitleState();
+  kernel_state_->GetXboxLiveAPI()->ClearHostRedirects();
   presence_manager()->Reset();
+
+  xhttp::Reset();
 
   for (uint32_t user_index = 0; user_index < XUserMaxUserCount; user_index++) {
     const auto profile = GetUserProfile(user_index);

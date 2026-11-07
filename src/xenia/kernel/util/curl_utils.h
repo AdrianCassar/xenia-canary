@@ -16,6 +16,8 @@
 #include "third_party/libcurl/include/curl/curl.h"
 // clang-format on
 
+#include <string>
+
 namespace xe {
 namespace kernel {
 namespace util {
@@ -26,6 +28,9 @@ namespace util {
 // store. Sets CURLOPT_SSL_OPTIONS, so callers must OR in CURLSSLOPT_NATIVE_CA
 // if they set that option themselves.
 CURLcode SetCurlCABundle(CURL* curl);
+
+std::string GetUrlPart(const std::string& url, CURLUPart part,
+                       unsigned int set_flags = 0);
 
 inline bool SetCurlOptions(CURL*) { return true; }
 
