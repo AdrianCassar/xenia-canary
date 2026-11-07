@@ -21,12 +21,16 @@
 #include "xenia/base/logging.h"
 #include "xenia/base/string_util.h"
 #include "xenia/base/system.h"
+#include "xenia/base/utf8.h"
 #include "xenia/emulator.h"
 #include "xenia/kernel/XLiveAPI.h"
 #include "xenia/kernel/user_module.h"
 #include "xenia/kernel/util/curl_utils.h"
 #include "xenia/kernel/util/friends_util.h"
 #include "xenia/kernel/util/shim_utils.h"
+
+// After base_object_json.h, which sets RAPIDJSON_HAS_STDSTRING.
+#include "third_party/rapidjson/include/rapidjson/error/en.h"
 
 #include "version.h"
 
@@ -57,8 +61,6 @@ DEFINE_bool(
     xstorage_user_data_backend, false,
     "Store user data on backend (not recommended), otherwise fallback locally.",
     "Live");
-
-DEFINE_bool(xhttp, false, "Toggles XHTTP.", "Live");
 
 DEFINE_int32(discord_presence_user_index, 0,
              "User profile index used for Discord rich presence [0, 3].",
@@ -340,8 +342,6 @@ bool XLiveAPI::SelectNetworkMode(uint32_t mode) {
 
   return switched_mode;
 }
-
-void XLiveAPI::SetXHttp(bool state) const { OVERRIDE_bool(xhttp, state); }
 
 void XLiveAPI::SetBindInterface(bool state) const {
   OVERRIDE_bool(bind_interface, state);
@@ -876,6 +876,56 @@ void XLiveAPI::DownloadPortMappings() {
 
   XELOGI("Requested Port Mappings");
   return;
+}
+
+void XLiveAPI::DownloadHostRedirects() {
+  {
+    std::lock_guard<std::mutex> lock(host_redirects_mutex_);
+    host_redirects_.clear();
+  }
+
+  if (!IsConnectedToServer()) {
+    return;
+  }
+
+  const std::string endpoint = BuildEndpoint(
+      fmt::format("title/{:08X}/hosts", kernel_state()->title_id()));
+
+  std::unique_ptr<HTTPResponseObjectJSON> response = Get(endpoint);
+
+  if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
+    XELOGE("DownloadHostRedirects error message: {}", response->Message());
+    return;
+  }
+
+  Document doc;
+  doc.Parse(response->RawResponse().response);
+
+  if (doc.HasParseError()) {
+    XELOGE("Failed to load Host Redirects: {} (offset {})",
+           GetParseError_En(doc.GetParseError()), doc.GetErrorOffset());
+    return;
+  }
+
+  if (!doc.IsObject()) {
+    XELOGE("Failed to load Host Redirects: expected a JSON object");
+    return;
+  }
+
+  uint32_t redirect_count = 0;
+
+  for (const auto& redirect : doc.GetObj()) {
+    if (!redirect.value.IsString()) {
+      XELOGE("Ignoring Host Redirect {}: target is not a string",
+             redirect.name.GetString());
+      continue;
+    }
+
+    SetHostRedirect(redirect.name.GetString(), redirect.value.GetString());
+    redirect_count++;
+  }
+
+  XELOGI("Requested {} Host Redirects", redirect_count);
 }
 
 // Register player on the backend
@@ -1906,6 +1956,28 @@ void XLiveAPI::ResetTitleState() {
   offers_cached_ = false;
   offers_.clear();
   qos_payload_cache_.clear();
+
+  std::lock_guard<std::mutex> lock(host_redirects_mutex_);
+  host_redirects_.clear();
+}
+
+std::string XLiveAPI::GetHostRedirect(const std::string& host) {
+  std::lock_guard<std::mutex> lock(host_redirects_mutex_);
+
+  const auto redirect = host_redirects_.find(xe::utf8::lower_ascii(host));
+
+  if (redirect == host_redirects_.end()) {
+    return "";
+  }
+
+  return redirect->second;
+}
+
+void XLiveAPI::SetHostRedirect(const std::string& host,
+                               const std::string& target) {
+  std::lock_guard<std::mutex> lock(host_redirects_mutex_);
+
+  host_redirects_[xe::utf8::lower_ascii(host)] = target;
 }
 
 std::unique_ptr<ServicesObjectJSON> XLiveAPI::GetServices() {

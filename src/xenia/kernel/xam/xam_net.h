@@ -44,38 +44,6 @@ enum ETHERNET_STATUS : uint32_t {
   ETHERNET_LINK_WIRELESS = 0x00000020
 };
 
-enum class X_INTERNET_SCHEME : uint32_t { HTTP = 1, HTTPS = 2 };
-
-enum class X_URL_COMPONENTS {
-  Full,
-  Protocol,
-  Username,
-  Password,
-  Host,
-  Port,
-  Path,
-  Query
-};
-
-struct XHTTP_URL_COMPONENTS {
-  xe::be<uint32_t> struct_size;
-  xe::be<uint32_t> scheme_ptr;
-  xe::be<uint32_t> scheme_length;
-  xe::be<uint32_t> scheme;
-  xe::be<uint32_t> host_name_ptr;
-  xe::be<uint32_t> host_name_length;
-  xe::be<uint16_t> port;
-  xe::be<uint32_t> user_name_ptr;
-  xe::be<uint32_t> user_name_length;
-  xe::be<uint32_t> password_ptr;
-  xe::be<uint32_t> password_length;
-  xe::be<uint32_t> url_path_ptr;
-  xe::be<uint32_t> url_path_length;
-  xe::be<uint32_t> extra_info_ptr;
-  xe::be<uint32_t> extra_info_length;
-};
-static_assert_size(XHTTP_URL_COMPONENTS, 0x3C);
-
 struct XAM_RELYING_PARTY_TOKEN {
   xe::be<uint32_t> reserved;
   xe::be<uint32_t> length;

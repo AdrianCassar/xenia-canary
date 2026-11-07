@@ -430,6 +430,7 @@ class XThread : public XObject, public cpu::Thread {
 
   static uint32_t GetLastError();
   static void SetLastError(uint32_t error_code);
+  static bool SetLastErrorResult(uint32_t error_code);
 
   const CreationParams* creation_params() const { return &creation_params_; }
   uint32_t tls_ptr() const { return tls_static_address_; }

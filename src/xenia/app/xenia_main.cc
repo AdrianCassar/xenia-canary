@@ -633,7 +633,9 @@ void EmulatorApp::OnDestroy() {
   // Delete sessions on shutdown.
   emulator_->GetXboxLiveAPI()->DeleteAllSessionsByMac();
 
-  emulator_->GetXboxLiveAPI()->~XLiveAPI();
+  // Destroys XLiveAPI members while XHTTP workers may still use them and the
+  // emulator's unique_ptr destroys them again on exit.
+  // emulator_->GetXboxLiveAPI()->~XLiveAPI();
 
   // Causes crash if multiplexing connections haven't finished.
   // XLiveAPI should destroy the multiplexing handles before cleanup.
