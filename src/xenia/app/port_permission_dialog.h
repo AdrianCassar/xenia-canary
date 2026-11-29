@@ -14,6 +14,7 @@
 
 #if XE_PLATFORM_LINUX
 
+#include <functional>
 #include <future>
 
 #include "xenia/ui/imgui_dialog.h"
@@ -24,20 +25,24 @@ namespace app {
 
 class PortPermissionDialog final : public ui::ImGuiDialog {
  public:
-  explicit PortPermissionDialog(ui::ImGuiDrawer* imgui_drawer);
+  PortPermissionDialog(ui::ImGuiDrawer* imgui_drawer,
+                       std::function<void()> on_closed);
 
-  static void ShowIfNeeded(ui::ImGuiDrawer* imgui_drawer);
+  static bool ShowIfNeeded(ui::ImGuiDrawer* imgui_drawer,
+                           std::function<void()> on_closed = nullptr);
 
   static bool CanBindRequiredPorts();
 
  protected:
   void OnDraw(ImGuiIO& io) override;
+  void OnClose() override;
 
  private:
   void RunFix(bool persistent);
   // Returns true if the fix succeeded and the dialog is closing.
   bool PollFix();
 
+  std::function<void()> on_closed_;
   std::future<int> fix_result_;
   std::string status_message_;
 };

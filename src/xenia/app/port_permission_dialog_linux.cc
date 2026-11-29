@@ -97,8 +97,15 @@ int RunPkexecShell(const char* command) {
 
 }  // namespace
 
-PortPermissionDialog::PortPermissionDialog(ui::ImGuiDrawer* imgui_drawer)
-    : ui::ImGuiDialog(imgui_drawer) {}
+PortPermissionDialog::PortPermissionDialog(ui::ImGuiDrawer* imgui_drawer,
+                                           std::function<void()> on_closed)
+    : ui::ImGuiDialog(imgui_drawer), on_closed_(std::move(on_closed)) {}
+
+void PortPermissionDialog::OnClose() {
+  if (on_closed_) {
+    on_closed_();
+  }
+}
 
 bool PortPermissionDialog::CanBindRequiredPorts() {
   const int port_start = GetUnprivilegedPortStart();
@@ -111,14 +118,15 @@ bool PortPermissionDialog::CanBindRequiredPorts() {
   return port_start <= kRequiredPortStart || HasNetBindCapability();
 }
 
-void PortPermissionDialog::ShowIfNeeded(ui::ImGuiDrawer* imgui_drawer) {
+bool PortPermissionDialog::ShowIfNeeded(ui::ImGuiDrawer* imgui_drawer,
+                                        std::function<void()> on_closed) {
   if (!cvars::prompt_privileged_ports ||
       cvars::network_mode == kernel::NETWORK_MODE::OFFLINE) {
-    return;
+    return false;
   }
 
   if (CanBindRequiredPorts()) {
-    return;
+    return false;
   }
 
   XELOGW(
@@ -126,7 +134,8 @@ void PortPermissionDialog::ShowIfNeeded(ui::ImGuiDrawer* imgui_drawer) {
       "may fail to bind network ports.",
       kRequiredPortStart, GetUnprivilegedPortStart());
 
-  new PortPermissionDialog(imgui_drawer);
+  new PortPermissionDialog(imgui_drawer, std::move(on_closed));
+  return true;
 }
 
 void PortPermissionDialog::RunFix(bool persistent) {

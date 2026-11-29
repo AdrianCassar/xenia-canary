@@ -305,13 +305,22 @@ void EmulatorWindow::OnEmulatorInitialized() {
            ->xam_state()
            ->profile_manager()
            ->GetAccountCount()) {
-    new NoProfileDialog(imgui_drawer_.get(), this);
     disable_hotkeys_ = true;
-  }
 
 #if XE_PLATFORM_LINUX
-  PortPermissionDialog::ShowIfNeeded(imgui_drawer_.get());
+    if (!PortPermissionDialog::ShowIfNeeded(imgui_drawer_.get(), [this]() {
+          new NoProfileDialog(imgui_drawer_.get(), this);
+        })) {
+      new NoProfileDialog(imgui_drawer_.get(), this);
+    }
+#else
+    new NoProfileDialog(imgui_drawer_.get(), this);
 #endif
+  } else {
+#if XE_PLATFORM_LINUX
+    PortPermissionDialog::ShowIfNeeded(imgui_drawer_.get());
+#endif
+  }
 
   emulator_initialized_ = true;
   window_->SetMainMenuEnabled(true);
