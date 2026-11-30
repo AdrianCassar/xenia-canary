@@ -13,8 +13,9 @@ on:
         type: string
 
 env:
-  # Pinned so the cache below refreshes whenever this is bumped.
+  # Pinned so the cache below refreshes whenever these are bumped.
   LINUXDEPLOY_VERSION: 1-alpha-20251107-1
+  LINUXDEPLOY_PLUGIN_GTK_COMMIT: 7a3fbc31a9e5075073ff8790f26effbac5f84453
 
 jobs:
   build:
@@ -39,7 +40,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/linuxdeploy
-          key: ${{ runner.os }}-linuxdeploy-${{ env.LINUXDEPLOY_VERSION }}
+          key: ${{ runner.os }}-linuxdeploy-${{ env.LINUXDEPLOY_VERSION }}-gtk-${{ env.LINUXDEPLOY_PLUGIN_GTK_COMMIT }}
 
       - name: Setup build environment
         run: |-
@@ -50,7 +51,7 @@ jobs:
           # that LTS ships a libstdc++ too old for std::format, so take GCC 14's.
           sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
           sudo apt-get -y update
-          sudo apt-get -y install mesa-vulkan-drivers valgrind libc++-dev libc++abi-dev g++-14 libgtk-3-dev libudev-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libvulkan-dev libx11-xcb-dev clang-${{ inputs.llvm_version }} lld-${{ inputs.llvm_version }} spirv-tools libfuse2
+          sudo apt-get -y install mesa-vulkan-drivers valgrind libc++-dev libc++abi-dev g++-14 libgtk-3-dev libudev-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libvulkan-dev libx11-xcb-dev clang-${{ inputs.llvm_version }} lld-${{ inputs.llvm_version }} spirv-tools libfuse2 dpkg-dev librsvg2-dev libgirepository1.0-dev
 
           # Pin LLVM tools to the correct version so the system lld doesn't
           # use the older LLVM 17 gold plugin with clang-20 LTO bitcode. CMake
@@ -65,7 +66,8 @@ jobs:
           if [ "${{ steps.cache-linuxdeploy.outputs.cache-hit }}" != "true" ]; then
             mkdir -p ~/linuxdeploy
             wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/${LINUXDEPLOY_VERSION}/linuxdeploy-x86_64.AppImage -O ~/linuxdeploy/linuxdeploy
-            chmod +x ~/linuxdeploy/linuxdeploy
+            wget -q https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/${LINUXDEPLOY_PLUGIN_GTK_COMMIT}/linuxdeploy-plugin-gtk.sh -O ~/linuxdeploy/linuxdeploy-plugin-gtk.sh
+            chmod +x ~/linuxdeploy/linuxdeploy ~/linuxdeploy/linuxdeploy-plugin-gtk.sh
           fi
           echo "${HOME}/linuxdeploy" >> $GITHUB_PATH
 
@@ -129,14 +131,30 @@ jobs:
           # Copy any extra runtime data directories alongside the binary
           find build/bin/Linux/Release -maxdepth 1 -type d ! -name Release -exec cp -r {} ${APPDIR}/usr/bin/ \;
 
+          # The GTK plugin bundles every print backend and image loader on the
+          # runner, with the libraries they need. Xenia never prints, and only
+          # needs PNG plus SVG for GTK's symbolic icons such as menu arrows, so
+          # remove the rest from the runner first.
+          gtk_modules="$(pkg-config --variable=libdir gtk+-3.0)/gtk-3.0/$(pkg-config --variable=gtk_binary_version gtk+-3.0)"
+          sudo rm -rf "${gtk_modules}/printbackends"
+          pixbuf_loaders=$(pkg-config --variable=gdk_pixbuf_moduledir gdk-pixbuf-2.0)
+          sudo find "$pixbuf_loaders" -name '*.so' ! -name 'libpixbufloader-png.so' ! -name 'libpixbufloader-svg.so' -delete
+          pixbuf_query=$(pkg-config --variable=gdk_pixbuf_query_loaders gdk-pixbuf-2.0)
+          if [ ! -x "$pixbuf_query" ]; then
+            pixbuf_query=$(find /usr/lib -name gdk-pixbuf-query-loaders -type f | head -n1)
+          fi
+          sudo "$pixbuf_query" --update-cache
+
           artifact=xenia_canary_linux.AppImage
           export LDAI_OUTPUT=$artifact
+          export DEPLOY_GTK_VERSION=3
 
           # Build AppImage with linuxdeploy (requires absolute paths)
           linuxdeploy --appdir $APPDIR \
             --executable $binary \
             --desktop-file ${GITHUB_WORKSPACE}/assets/xenia_canary.desktop \
             --icon-file ${GITHUB_WORKSPACE}/assets/icon/256.png \
+            --plugin gtk \
             --output appimage
 
           if [ ! -f "$artifact" ]; then
