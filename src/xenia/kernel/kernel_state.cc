@@ -1016,8 +1016,6 @@ void KernelState::TerminateTitle() {
   }
 
   dispatch_queue_.clear();
-  queued_dpcs_.clear();
-  queued_dpc_count_ = 0;
 
   // The title's D3D device is gone, the next title creates its own.
   xboxkrnl::ResetVideoVariables(memory());
