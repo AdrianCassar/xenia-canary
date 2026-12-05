@@ -614,12 +614,16 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::Delete(std::string endpoint) {
   curl_easy_setopt(curl_handle, CURLOPT_CUSTOMREQUEST, "DELETE");
   curl_easy_setopt(curl_handle, CURLOPT_HTTPHEADER, headers);
   curl_easy_setopt(curl_handle, CURLOPT_USERAGENT, "xenia");
+  curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 5L);
+  curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 8L);
 
   result = curl_easy_perform(curl_handle);
 
   if (result != CURLE_OK) {
     XELOGE("XLiveAPI::Delete: CURL Error Code: {}",
            static_cast<uint32_t>(result));
+    curl_easy_cleanup(curl_handle);
+    curl_slist_free_all(headers);
     return PraseResponse(chunk);
   }
 
