@@ -2694,6 +2694,36 @@ void CleanupUPnPActions() {
   upnp_actions_.erase(completed_actions, upnp_actions_.end());
 }
 
+void ResetXNetState() {
+  {
+    std::unique_lock lock(dns_lookup_mutex);
+    for (auto& [address, stop_source] : dns_lookup_threads) {
+      stop_source.request_stop();
+    }
+    dns_lookup_threads.clear();
+  }
+
+  {
+    std::unique_lock lock(qos_lookup_mutex);
+    for (auto& [address, stop_source] : qos_lookup_threads) {
+      stop_source.request_stop();
+    }
+    qos_lookup_threads.clear();
+  }
+
+  {
+    std::lock_guard<std::mutex> lock(xauth_mutex_);
+    xauth_ref_count_ = 0;
+    xauth_title_buffer_ptr_ = 0;
+  }
+
+  initialized_xnet_ = false;
+  winsock_reference_count_ = 0;
+  xnet_startup_params = {};
+  EXPLICIT_XBOXLIVE_KEY = false;
+  download_mode_ = X_BACKGROUND_DOWNLOAD_MODE::AUTO;
+}
+
 }  // namespace xam
 }  // namespace kernel
 }  // namespace xe

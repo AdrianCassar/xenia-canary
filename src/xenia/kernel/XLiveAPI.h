@@ -170,6 +170,8 @@ class XLiveAPI {
 
   void DeleteAllSessionsByMac();
 
+  void DeleteSessionsAsync(const std::vector<uint64_t>& session_ids);
+
   void DeleteAllSessions();
 
   void XSessionCreate(uint64_t sessionId, XGI_SESSION_CREATE* data);
@@ -177,6 +179,8 @@ class XLiveAPI {
   SessionObjectJSON XSessionGet(uint64_t sessionId);
 
   std::vector<X_TITLE_SERVER> GetServers();
+
+  void ResetTitleState();
 
   std::unique_ptr<ServicesObjectJSON> GetServices();
 
@@ -328,6 +332,9 @@ class XLiveAPI {
                                                size_t data_size = 0);
 
   std::unique_ptr<HTTPResponseObjectJSON> Delete(const std::string endpoint);
+
+  static std::unique_ptr<HTTPResponseObjectJSON> SendDelete(
+      const std::string& endpoint);
 
   std::unique_ptr<LeaderboardObjectJSON> PostLeaderboardsRequest(
       const std::string& endpoint, const ReadUserStatsObjectJSON& request);

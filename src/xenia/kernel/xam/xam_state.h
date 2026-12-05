@@ -74,6 +74,8 @@ class XamState {
   void StartPeriodicMaintenance() const;
   void StopPeriodicMaintenance() const;
 
+  void OnTitleTerminated() const;
+
   void SetContentRegisterCallback(uint32_t callback);
 
   bool IsUIActive() const { return ui_active_.load(); }

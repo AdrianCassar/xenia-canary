@@ -304,6 +304,7 @@ constexpr uint16_t XNET_SYSTEMLINK_PORT = 3074;
 namespace xam {
 // Whether the title has started XNet with XNetStartup.
 bool IsXNetInitialized();
+void ResetXNetState();
 }  // namespace xam
 
 constexpr uint32_t XEX_PRIVILEGE_PII_ACCESS = 13;

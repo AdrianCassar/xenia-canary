@@ -272,8 +272,7 @@ bool XLiveAPI::SelectNetworkMode(uint32_t mode) {
 
     initialized_ = InitState::Failed;
     online_ip_ = {};
-    xlsp_servers_cached_ = false;
-    qos_payload_cache_.clear();
+    ResetTitleState();
 
     BroadcastNetworkStatus();
 
@@ -586,14 +585,20 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::Post(std::string endpoint,
 
 // Delete data from the server
 std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::Delete(std::string endpoint) {
+  if (GetInitState() == InitState::Failed) {
+    XELOGE("XLiveAPI::Delete: Initialization failed");
+    response_data chunk = {};
+    return PraseResponse(chunk);
+  }
+
+  return SendDelete(endpoint);
+}
+
+std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::SendDelete(
+    const std::string& endpoint) {
   response_data chunk = {};
   CURL* curl_handle = curl_easy_init();
   CURLcode result;
-
-  if (GetInitState() == InitState::Failed) {
-    XELOGE("XLiveAPI::Delete: Initialization failed");
-    return PraseResponse(chunk);
-  }
 
   if (!curl_handle) {
     XELOGE("XLiveAPI::Delete: Cannot initialize CURL");
@@ -1497,6 +1502,32 @@ void XLiveAPI::DeleteAllSessionsByMac() {
   }
 }
 
+void XLiveAPI::DeleteSessionsAsync(const std::vector<uint64_t>& session_ids) {
+  if (session_ids.empty() || !IsConnectedToServer()) {
+    return;
+  }
+
+  std::vector<std::string> endpoints;
+
+  for (const uint64_t session_id : session_ids) {
+    endpoints.push_back(
+        BuildEndpoint(fmt::format("title/{:08X}/sessions/{:016x}",
+                                  kernel_state()->title_id(), session_id)));
+  }
+
+  clearXnaddrCache();
+
+  RunDetachedAsync([endpoints = std::move(endpoints)]() {
+    for (const auto& endpoint : endpoints) {
+      const auto response = SendDelete(endpoint);
+
+      if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
+        XELOGE("Failed to delete session: {}", endpoint);
+      }
+    }
+  });
+}
+
 void XLiveAPI::DeleteAllSessions() {
   const std::string endpoint = BuildEndpoint(fmt::format("DeleteSessions"));
 
@@ -1752,6 +1783,7 @@ std::vector<X_TITLE_SERVER> XLiveAPI::GetServers() {
   }
 
   xlsp_servers_cached_ = true;
+  xlsp_servers_.clear();
 
   Document doc;
   doc.Parse(response->RawResponse().response);
@@ -1773,6 +1805,12 @@ std::vector<X_TITLE_SERVER> XLiveAPI::GetServers() {
   }
 
   return xlsp_servers_;
+}
+
+void XLiveAPI::ResetTitleState() {
+  xlsp_servers_cached_ = false;
+  xlsp_servers_.clear();
+  qos_payload_cache_.clear();
 }
 
 std::unique_ptr<ServicesObjectJSON> XLiveAPI::GetServices() {

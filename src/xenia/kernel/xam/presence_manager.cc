@@ -208,6 +208,22 @@ void PresenceManager::Initialize(const uint32_t max_subscriptions) {
   initialized_ = true;
 }
 
+void PresenceManager::Reset() {
+  initialized_ = false;
+  max_subscriptions_ = 0;
+}
+
+void PresenceManager::ClearSubscriptions(const uint64_t xuid) const {
+  const auto user = profile_manager_->GetProfileAny(xuid);
+  if (!user) {
+    return;
+  }
+
+  std::lock_guard<std::mutex> lock(user->subscriptions_mutex_);
+
+  user->subscriptions_.clear();
+}
+
 bool PresenceManager::Subscribe(const uint64_t xuid,
                                 const uint64_t subscriber_xuid) const {
   const auto user = profile_manager_->GetProfileAny(xuid);

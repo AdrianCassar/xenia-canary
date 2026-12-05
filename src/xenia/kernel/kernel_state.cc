@@ -30,6 +30,7 @@
 #include "xenia/kernel/xevent.h"
 #include "xenia/kernel/xmodule.h"
 #include "xenia/kernel/xmutant.h"
+#include "xenia/kernel/xnet.h"
 #include "xenia/kernel/xnotifylistener.h"
 #include "xenia/kernel/xobject.h"
 #include "xenia/kernel/xthread.h"
@@ -1053,6 +1054,9 @@ void KernelState::TerminateTitle() {
   // On POSIX terminated threads unwind from the safe point they were suspended
   // at rather than being killed, they may need the global lock on the way.
   WaitForTerminatedThreads(terminated_threads);
+
+  xam::ResetXNetState();
+  xam_state_->OnTitleTerminated();
 
   // XMA contexts reference title buffers, release them once nothing can use
   // them anymore.

@@ -10,6 +10,7 @@
 #ifndef XENIA_KERNEL_XAM_PRECENSE_MANAGER_H_
 #define XENIA_KERNEL_XAM_PRECENSE_MANAGER_H_
 
+#include <atomic>
 #include <future>
 #include <set>
 
@@ -97,6 +98,10 @@ class PresenceManager {
 
   void Initialize(const uint32_t max_subscriptions);
 
+  void Reset();
+
+  void ClearSubscriptions(const uint64_t xuid) const;
+
   bool Subscribe(const uint64_t xuid, const uint64_t subscriber_xuid) const;
 
   bool Unsubscribe(const uint64_t xuid, const uint64_t subscriber_xuid) const;
@@ -134,7 +139,7 @@ class PresenceManager {
   bool BuildPresenceString(const uint64_t xuid, bool update,
                            std::u16string* presence_string = nullptr) const;
 
-  bool initialized_ = false;
+  std::atomic<bool> initialized_ = false;
   uint32_t max_subscriptions_ = 0;
 
   const uint32_t kMaxUserSubscriptions =

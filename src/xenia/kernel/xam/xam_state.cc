@@ -14,6 +14,7 @@
 #include "xenia/kernel/util/friends_util.h"
 #include "xenia/kernel/util/guest_string_writer.h"
 #include "xenia/kernel/xam/online_schema.h"
+#include "xenia/kernel/xsession.h"
 
 namespace xe {
 namespace kernel {
@@ -249,6 +250,42 @@ void XamState::StopPeriodicMaintenance() const {
 
     if (profile) {
       user_tracker()->StopPeriodicMaintenance(profile->xuid());
+    }
+  }
+}
+
+void XamState::OnTitleTerminated() const {
+  std::vector<uint64_t> hosted_session_ids;
+
+  for (const auto& session :
+       kernel_state_->object_table()->GetObjectsByType<XSession>()) {
+    if (session->IsCreated() && session->IsHost() &&
+        session->IsXboxLiveSession() && !session->IsDeleted()) {
+      hosted_session_ids.push_back(session->GetSessionID());
+    }
+  }
+
+  kernel_state_->GetXboxLiveAPI()->DeleteSessionsAsync(hosted_session_ids);
+  kernel_state_->GetXboxLiveAPI()->ResetTitleState();
+  presence_manager()->Reset();
+
+  for (uint32_t user_index = 0; user_index < XUserMaxUserCount; user_index++) {
+    const auto profile = GetUserProfile(user_index);
+
+    if (!profile) {
+      continue;
+    }
+
+    user_tracker()->CleanupOwnedSessions(profile->xuid());
+    presence_manager()->ClearSubscriptions(profile->xuid());
+
+    profile->SetSelfInvite({});
+
+    const XSESSION_LOCAL_DETAILS empty_session_details = {};
+
+    if (profile->GetDiscordInviteSessionDetails() != empty_session_details) {
+      kernel_state_->emulator()->on_session_change(nullptr, 0, 0, 0);
+      profile->SetDiscordInviteSessionDetails(empty_session_details);
     }
   }
 }
