@@ -467,12 +467,12 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::Get(std::string endpoint,
 
   XELOGNET("{} Endpoint: {}", __func__, endpoint);
 
-  curl_slist* headers = NULL;
+  curl_slist* headers = nullptr;
   headers = curl_slist_append(headers, "Content-Type: application/json");
   headers = curl_slist_append(headers, "Accept: application/json");
   headers = curl_slist_append(headers, "charset: utf-8");
 
-  if (headers == NULL) {
+  if (headers == nullptr) {
     return PraseResponse(chunk);
   }
 
@@ -534,7 +534,7 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::Post(std::string endpoint,
 
   XELOGNET("{} Endpoint: {}", __func__, endpoint);
 
-  curl_slist* headers = NULL;
+  curl_slist* headers = nullptr;
 
   curl_easy_setopt(curl_handle, CURLOPT_URL, endpoint.c_str());
   curl_easy_setopt(curl_handle, CURLOPT_CUSTOMREQUEST, "POST");
@@ -549,7 +549,7 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::Post(std::string endpoint,
     headers = curl_slist_append(headers, "Accept: application/json");
     headers = curl_slist_append(headers, "charset: utf-8");
 
-    if (headers == NULL) {
+    if (headers == nullptr) {
       return PraseResponse(chunk);
     }
 
@@ -604,7 +604,7 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::Delete(std::string endpoint) {
 
   XELOGNET("{} Endpoint: {}", __func__, endpoint);
 
-  struct curl_slist* headers = NULL;
+  struct curl_slist* headers = nullptr;
   headers = curl_slist_append(headers, "Content-Type: application/json");
   headers = curl_slist_append(headers, "Accept: application/json");
   headers = curl_slist_append(headers, "charset: utf-8");
@@ -647,10 +647,10 @@ std::vector<HTTPResponseObjectJSON> XLiveAPI::GetMulti(
     return {};
   }
 
-  curl_slist* headers = NULL;
+  curl_slist* headers = nullptr;
   headers = curl_slist_append(headers, "Accept: application/octet-stream");
 
-  if (headers == NULL) {
+  if (headers == nullptr) {
     return {};
   }
 
@@ -691,7 +691,7 @@ std::vector<HTTPResponseObjectJSON> XLiveAPI::GetMulti(
   while (still_running) {
     result = curl_multi_perform(curl_multi_handle, &still_running);
     if (still_running) {
-      curl_multi_poll(curl_multi_handle, NULL, 0, 1000, NULL);
+      curl_multi_poll(curl_multi_handle, nullptr, 0, 1000, nullptr);
     }
   }
 

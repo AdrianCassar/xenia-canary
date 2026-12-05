@@ -341,7 +341,7 @@ class XLiveAPI {
     struct response_data* mem = (struct response_data*)clientp;
 
     char* ptr = (char*)realloc(mem->response, mem->size + realsize + 1);
-    if (ptr == NULL) {
+    if (ptr == nullptr) {
       return 0; /* out of memory! */
     }
 

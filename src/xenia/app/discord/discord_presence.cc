@@ -66,7 +66,7 @@ void DiscordPresence::PlayingTitle(const std::string_view game_title,
   }
 
   if (!start_time) {
-    start_time = time(0);
+    start_time = time(nullptr);
   }
 
   current_state_ =

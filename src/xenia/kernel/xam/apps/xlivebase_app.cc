@@ -1786,7 +1786,7 @@ X_HRESULT XLiveBaseApp::XStorageDownloadToMemory(uint32_t buffer_ptr,
       // with metadata
       download_results_ptr->xuid_owner = xuid_owner;
       download_results_ptr->bytes_total = static_cast<uint32_t>(buffer.size());
-      download_results_ptr->ft_created = time(0);
+      download_results_ptr->ft_created = time(nullptr);
 
       result = X_E_SUCCESS;
     } else {

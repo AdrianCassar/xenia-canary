@@ -174,7 +174,7 @@ XNKEY* KernelState::title_lan_key() const {
     return nullptr;
   }
 
-  xex2_opt_lan_key* opt_lan_key_ptr = 0;
+  xex2_opt_lan_key* opt_lan_key_ptr = nullptr;
   executable_module_->GetOptHeader(XEX_HEADER_LAN_KEY, &opt_lan_key_ptr);
 
   return reinterpret_cast<XNKEY*>(opt_lan_key_ptr->key);
