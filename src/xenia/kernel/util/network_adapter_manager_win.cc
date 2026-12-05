@@ -299,8 +299,8 @@ bool NetworkAdapterManager::IsInterfaceWANRouting(sockaddr_in interface_addr) {
   }
 
   int timeout = 3000;
-  setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, (const char*)&timeout,
-             sizeof(timeout));
+  setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO,
+             reinterpret_cast<const char*>(&timeout), sizeof(timeout));
 
   sockaddr_in remoteAddr{};
   remoteAddr.sin_family = AF_INET;

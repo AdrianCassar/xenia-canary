@@ -338,9 +338,11 @@ class XLiveAPI {
   // https://curl.se/libcurl/c/CURLOPT_WRITEFUNCTION.html
   static size_t callback(void* data, size_t size, size_t nmemb, void* clientp) {
     size_t realsize = size * nmemb;
-    struct response_data* mem = (struct response_data*)clientp;
+    struct response_data* mem =
+        reinterpret_cast<struct response_data*>(clientp);
 
-    char* ptr = (char*)realloc(mem->response, mem->size + realsize + 1);
+    char* ptr = reinterpret_cast<char*>(
+        realloc(mem->response, mem->size + realsize + 1));
     if (ptr == nullptr) {
       return 0; /* out of memory! */
     }

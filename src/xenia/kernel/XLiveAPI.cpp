@@ -1056,7 +1056,7 @@ void XLiveAPI::SessionModify(uint64_t sessionId,
   doc.Accept(writer);
 
   std::unique_ptr<HTTPResponseObjectJSON> response =
-      Post(endpoint, (uint8_t*)buffer.GetString());
+      Post(endpoint, reinterpret_cast<const uint8_t*>(buffer.GetString()));
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("Modify error message: {}", response->Message());
@@ -1276,7 +1276,7 @@ std::unique_ptr<SessionObjectJSON> XLiveAPI::XSessionMigration(
   doc.Accept(writer);
 
   std::unique_ptr<HTTPResponseObjectJSON> response =
-      Post(endpoint, (uint8_t*)buffer.GetString());
+      Post(endpoint, reinterpret_cast<const uint8_t*>(buffer.GetString()));
 
   std::unique_ptr<SessionObjectJSON> session =
       std::make_unique<SessionObjectJSON>();
@@ -1342,7 +1342,7 @@ bool XLiveAPI::SessionFlushStats(uint64_t sessionId,
   XELOGNETD("{}:\n\n{}", __func__, output);
 
   std::unique_ptr<HTTPResponseObjectJSON> response =
-      Post(endpoint, (uint8_t*)output.c_str());
+      Post(endpoint, reinterpret_cast<const uint8_t*>(output.c_str()));
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("{} error message: {}", __func__, response->Message());
@@ -1563,7 +1563,7 @@ void XLiveAPI::XSessionCreate(uint64_t sessionId, XGI_SESSION_CREATE* data) {
   assert_true(valid);
 
   std::unique_ptr<HTTPResponseObjectJSON> response =
-      Post(endpoint, (uint8_t*)session_output.c_str());
+      Post(endpoint, reinterpret_cast<const uint8_t*>(session_output.c_str()));
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("XSessionCreate error message: {}", response->Message());
@@ -1856,7 +1856,7 @@ void XLiveAPI::SessionJoinRemote(uint64_t sessionId,
   doc.Accept(writer);
 
   std::unique_ptr<HTTPResponseObjectJSON> response =
-      Post(endpoint, (uint8_t*)buffer.GetString());
+      Post(endpoint, reinterpret_cast<const uint8_t*>(buffer.GetString()));
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("SessionJoinRemote error message: {}", response->Message());
@@ -1890,7 +1890,7 @@ void XLiveAPI::SessionLeaveRemote(uint64_t sessionId,
   doc.Accept(writer);
 
   std::unique_ptr<HTTPResponseObjectJSON> response =
-      Post(endpoint, (uint8_t*)buffer.GetString());
+      Post(endpoint, reinterpret_cast<const uint8_t*>(buffer.GetString()));
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("SessionLeaveRemote error message: {}", response->Message());

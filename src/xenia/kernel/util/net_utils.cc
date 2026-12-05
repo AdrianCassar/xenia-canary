@@ -125,10 +125,12 @@ void* GetOptValueWithProperEndianness(void* ptr, uint32_t optValue,
 
   switch (length) {
     case 4:
-      xe::copy_and_swap((uint32_t*)optval_ptr_le, (uint32_t*)ptr, 1);
+      xe::copy_and_swap(reinterpret_cast<uint32_t*>(optval_ptr_le),
+                        reinterpret_cast<uint32_t*>(ptr), 1);
       break;
     case 8:
-      xe::copy_and_swap((uint64_t*)optval_ptr_le, (uint64_t*)ptr, 1);
+      xe::copy_and_swap(reinterpret_cast<uint64_t*>(optval_ptr_le),
+                        reinterpret_cast<uint64_t*>(ptr), 1);
       break;
     default:
       XELOGE(

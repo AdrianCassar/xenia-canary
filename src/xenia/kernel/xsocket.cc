@@ -234,15 +234,16 @@ int XSocket::GetOption(uint32_t level, uint32_t optname, void* optval_ptr,
   // them in BE.
   switch (*optlen) {
     case 1:
-      xe::copy_and_swap<uint8_t>((uint8_t*)optval_ptr, (uint8_t*)optval_ptr, 1);
+      xe::copy_and_swap<uint8_t>(reinterpret_cast<uint8_t*>(optval_ptr),
+                                 reinterpret_cast<uint8_t*>(optval_ptr), 1);
       break;
     case 4:
-      xe::copy_and_swap<uint32_t>((uint32_t*)optval_ptr, (uint32_t*)optval_ptr,
-                                  1);
+      xe::copy_and_swap<uint32_t>(reinterpret_cast<uint32_t*>(optval_ptr),
+                                  reinterpret_cast<uint32_t*>(optval_ptr), 1);
       break;
     case 8:
-      xe::copy_and_swap<uint64_t>((uint64_t*)optval_ptr, (uint64_t*)optval_ptr,
-                                  1);
+      xe::copy_and_swap<uint64_t>(reinterpret_cast<uint64_t*>(optval_ptr),
+                                  reinterpret_cast<uint64_t*>(optval_ptr), 1);
       break;
     default:
       XELOGE("XSocket::GetOption - Unhandled optlen: {}", *optlen);
