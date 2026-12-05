@@ -17,7 +17,7 @@ namespace xe {
 namespace kernel {
 FindUsersObjectJSON::FindUsersObjectJSON() : users({}), resolved_users({}) {}
 
-FindUsersObjectJSON::~FindUsersObjectJSON() {}
+FindUsersObjectJSON::~FindUsersObjectJSON() = default;
 
 bool FindUsersObjectJSON::Deserialize(const rapidjson::Value& obj) {
   if (!obj.IsArray()) {

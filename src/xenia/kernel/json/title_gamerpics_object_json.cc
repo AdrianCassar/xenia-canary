@@ -12,9 +12,9 @@
 
 namespace xe {
 namespace kernel {
-TitleGamerpicsObjectJSON::TitleGamerpicsObjectJSON() {}
+TitleGamerpicsObjectJSON::TitleGamerpicsObjectJSON() = default;
 
-TitleGamerpicsObjectJSON::~TitleGamerpicsObjectJSON() {}
+TitleGamerpicsObjectJSON::~TitleGamerpicsObjectJSON() = default;
 
 bool TitleGamerpicsObjectJSON::Deserialize(const rapidjson::Value& obj) {
   GameTitle title = {};

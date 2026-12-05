@@ -25,7 +25,7 @@ FriendPresenceObjectJSON::FriendPresenceObjectJSON()
       rich_state_presence_size_(0),
       rich_presence_(u"") {}
 
-FriendPresenceObjectJSON::~FriendPresenceObjectJSON() {}
+FriendPresenceObjectJSON::~FriendPresenceObjectJSON() = default;
 
 bool FriendPresenceObjectJSON::Deserialize(const rapidjson::Value& obj) {
   if (obj.HasMember("xuid")) {
@@ -130,7 +130,7 @@ X_ONLINE_FRIEND FriendPresenceObjectJSON::GetFriendPresence() const {
 
 FriendsPresenceObjectJSON::FriendsPresenceObjectJSON() : xuids_({}) {}
 
-FriendsPresenceObjectJSON::~FriendsPresenceObjectJSON() {}
+FriendsPresenceObjectJSON::~FriendsPresenceObjectJSON() = default;
 
 bool FriendsPresenceObjectJSON::Deserialize(const rapidjson::Value& obj) {
   if (!obj.IsArray()) {

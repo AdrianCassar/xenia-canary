@@ -21,7 +21,7 @@ namespace xe {
 namespace kernel {
 PropertiesObjectJSON::PropertiesObjectJSON() : properties_({}) {}
 
-PropertiesObjectJSON::~PropertiesObjectJSON() {}
+PropertiesObjectJSON::~PropertiesObjectJSON() = default;
 
 bool PropertiesObjectJSON::Deserialize(const rapidjson::Value& obj) {
   if (obj.HasMember("properties")) {

@@ -13,7 +13,7 @@ namespace xe {
 namespace kernel {
 PresenceObjectJSON::PresenceObjectJSON() : players_presence_({}) {}
 
-PresenceObjectJSON::~PresenceObjectJSON() {}
+PresenceObjectJSON::~PresenceObjectJSON() = default;
 
 bool PresenceObjectJSON::Deserialize(const rapidjson::Value& obj) {
   return false;

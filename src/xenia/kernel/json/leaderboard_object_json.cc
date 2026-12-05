@@ -133,7 +133,7 @@ LeaderboardObjectJSON::LeaderboardObjectJSON(
     view_properties_unordered_map stats)
     : stats_(stats) {}
 
-LeaderboardObjectJSON::~LeaderboardObjectJSON() {}
+LeaderboardObjectJSON::~LeaderboardObjectJSON() = default;
 
 bool LeaderboardObjectJSON::Deserialize(const rapidjson::Value& obj) {
   views_.clear();

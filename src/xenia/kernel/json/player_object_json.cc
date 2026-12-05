@@ -25,7 +25,7 @@ PlayerObjectJSON::PlayerObjectJSON()
       macAddress_(0),
       sessionId_(0) {}
 
-PlayerObjectJSON::~PlayerObjectJSON() {}
+PlayerObjectJSON::~PlayerObjectJSON() = default;
 
 bool PlayerObjectJSON::Deserialize(const rapidjson::Value& obj) {
   if (obj.HasMember("xuid")) {

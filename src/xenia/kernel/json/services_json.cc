@@ -16,7 +16,7 @@ namespace kernel {
 ServicesObjectJSON::ServicesObjectJSON()
     : services_results_({}), query_search_results_({}) {}
 
-ServicesObjectJSON::~ServicesObjectJSON() {}
+ServicesObjectJSON::~ServicesObjectJSON() = default;
 
 bool ServicesObjectJSON::Deserialize(const rapidjson::Value& obj) {
   if (!obj.IsObject()) {

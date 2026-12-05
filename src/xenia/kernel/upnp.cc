@@ -28,7 +28,7 @@ DEFINE_bool(upnp, false, "Automatically port forward using UPnP", "Live");
 namespace xe {
 namespace kernel {
 
-UPnP::UPnP() {}
+UPnP::UPnP() = default;
 
 UPnP::~UPnP() {
   {

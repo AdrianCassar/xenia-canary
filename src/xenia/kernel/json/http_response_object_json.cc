@@ -16,7 +16,7 @@ HTTPResponseObjectJSON::HTTPResponseObjectJSON(response_data chunk)
   raw_response_ = chunk;
 }
 
-HTTPResponseObjectJSON::~HTTPResponseObjectJSON() {}
+HTTPResponseObjectJSON::~HTTPResponseObjectJSON() = default;
 
 // Parse JSON exception keys by default, otherwise it's a non-erroneous
 // response.

@@ -16,7 +16,7 @@ DEFINE_string(network_interface, "", "Network Interface Identifier", "Live");
 namespace xe {
 namespace kernel {
 
-NetworkAdapterManager::NetworkAdapterManager() {}
+NetworkAdapterManager::NetworkAdapterManager() = default;
 
 void NetworkAdapterManager::Initialize() {
   adapter_addresses_ = DiscoverNetworkAdapters();

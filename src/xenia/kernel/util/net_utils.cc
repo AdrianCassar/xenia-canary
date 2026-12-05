@@ -39,7 +39,7 @@ MacAddress::MacAddress(uint64_t macaddress) {
   xe::be<uint64_t> be_macaddress = (macaddress << 0x10);
   memcpy(mac_address_, &be_macaddress, MacAddressSize);
 }
-MacAddress::~MacAddress() {}
+MacAddress::~MacAddress() = default;
 
 const uint8_t* MacAddress::raw() const { return mac_address_; }
 

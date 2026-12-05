@@ -18,7 +18,7 @@ namespace kernel {
 ArbitrationObjectJSON::ArbitrationObjectJSON()
     : total_players_(0), machines_() {}
 
-ArbitrationObjectJSON::~ArbitrationObjectJSON() {}
+ArbitrationObjectJSON::~ArbitrationObjectJSON() = default;
 
 bool ArbitrationObjectJSON::Deserialize(const rapidjson::Value& obj) {
   if (obj.HasMember("totalPlayers")) {

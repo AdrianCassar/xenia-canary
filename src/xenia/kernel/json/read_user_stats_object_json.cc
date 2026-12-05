@@ -45,7 +45,7 @@ ReadUserStatsObjectJSON::ReadUserStatsObjectJSON(
       specs_(specs),
       enumerate_params_(params) {}
 
-ReadUserStatsObjectJSON::~ReadUserStatsObjectJSON() {}
+ReadUserStatsObjectJSON::~ReadUserStatsObjectJSON() = default;
 
 bool ReadUserStatsObjectJSON::Deserialize(const rapidjson::Value& obj) {
   return false;

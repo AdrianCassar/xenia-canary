@@ -14,7 +14,7 @@ namespace kernel {
 DeleteMyProfilesObjectJSON::DeleteMyProfilesObjectJSON()
     : deleted_profiles({}) {}
 
-DeleteMyProfilesObjectJSON::~DeleteMyProfilesObjectJSON() {}
+DeleteMyProfilesObjectJSON::~DeleteMyProfilesObjectJSON() = default;
 
 bool DeleteMyProfilesObjectJSON::Deserialize(const rapidjson::Value& obj) {
   if (!obj.IsArray()) {

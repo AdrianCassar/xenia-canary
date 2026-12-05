@@ -12,9 +12,9 @@
 
 namespace xe {
 namespace kernel {
-PageGamerpicsObjectJSON::PageGamerpicsObjectJSON() {}
+PageGamerpicsObjectJSON::PageGamerpicsObjectJSON() = default;
 
-PageGamerpicsObjectJSON::~PageGamerpicsObjectJSON() {}
+PageGamerpicsObjectJSON::~PageGamerpicsObjectJSON() = default;
 
 bool PageGamerpicsObjectJSON::Deserialize(const rapidjson::Value& obj) {
   if (!obj.IsObject()) {

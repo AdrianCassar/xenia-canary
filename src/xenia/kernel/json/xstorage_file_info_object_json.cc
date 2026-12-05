@@ -27,7 +27,7 @@ XStorageFileInfoObjectJSON::XStorageFileInfoObjectJSON()
       ft_last_modified_(0),
       file_path_("") {}
 
-XStorageFileInfoObjectJSON::~XStorageFileInfoObjectJSON() {}
+XStorageFileInfoObjectJSON::~XStorageFileInfoObjectJSON() = default;
 
 bool XStorageFileInfoObjectJSON::Deserialize(const rapidjson::Value& obj) {
   if (obj.HasMember("title_id")) {
@@ -81,7 +81,7 @@ bool XStorageFileInfoObjectJSON::Serialize(
 XStorageFilesInfoObjectJSON::XStorageFilesInfoObjectJSON()
     : items({}), total_num_items_(0), max_items_(0) {}
 
-XStorageFilesInfoObjectJSON::~XStorageFilesInfoObjectJSON() {}
+XStorageFilesInfoObjectJSON::~XStorageFilesInfoObjectJSON() = default;
 
 bool XStorageFilesInfoObjectJSON::Deserialize(const rapidjson::Value& obj) {
   if (obj.HasMember("total_num_items")) {

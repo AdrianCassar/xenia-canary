@@ -14,9 +14,9 @@
 
 namespace xe {
 namespace kernel {
-UserSettingsObjectJSON::UserSettingsObjectJSON() {}
+UserSettingsObjectJSON::UserSettingsObjectJSON() = default;
 
-UserSettingsObjectJSON::~UserSettingsObjectJSON() {}
+UserSettingsObjectJSON::~UserSettingsObjectJSON() = default;
 
 bool UserSettingsObjectJSON::Deserialize(const rapidjson::Value& obj) {
   return false;

@@ -108,7 +108,7 @@ bool RouteReachesAddressViaInterface(const nlmsghdr* nlh, uint32_t if_index,
 
 }  // namespace
 
-NetworkAdapterManager::NetworkAdapterManager() {}
+NetworkAdapterManager::NetworkAdapterManager() = default;
 
 void NetworkAdapterManager::Initialize() {
   adapter_identifiers_ = DiscoverNetworkAdapters();

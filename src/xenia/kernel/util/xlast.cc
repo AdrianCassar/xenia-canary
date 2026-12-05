@@ -81,7 +81,7 @@ std::vector<uint32_t> XLastMatchmakingQuery::GetFiltersRight(
 
 #pragma region XLastPropertiesQuery
 
-XLastPropertiesQuery::XLastPropertiesQuery() {}
+XLastPropertiesQuery::XLastPropertiesQuery() = default;
 XLastPropertiesQuery::XLastPropertiesQuery(const pugi::xpath_node query_node) {
   node_ = query_node;
 }
@@ -156,7 +156,7 @@ pugi::xml_node XLastPropertiesQuery::GetPropertyFormat(
 
 #pragma region XLastContextsQuery
 
-XLastContextsQuery::XLastContextsQuery() {}
+XLastContextsQuery::XLastContextsQuery() = default;
 XLastContextsQuery::XLastContextsQuery(const pugi::xpath_node query_node) {
   node_ = query_node;
 }
@@ -240,7 +240,7 @@ std::optional<uint32_t> XLastContextsQuery::GetContextValueStringID(
 
 #pragma region XLastGameModeQuery
 
-XLastGameModeQuery::XLastGameModeQuery() {}
+XLastGameModeQuery::XLastGameModeQuery() = default;
 XLastGameModeQuery::XLastGameModeQuery(const pugi::xpath_node query_node) {
   node_ = query_node;
 }
@@ -304,7 +304,7 @@ std::optional<uint32_t> XLastGameModeQuery::GetGameModeStringID(
 
 #pragma region XLastStatsViewQuery
 
-XLastStatsViewQuery::XLastStatsViewQuery() {}
+XLastStatsViewQuery::XLastStatsViewQuery() = default;
 XLastStatsViewQuery::XLastStatsViewQuery(const pugi::xpath_node query_node) {
   node_ = query_node;
 }

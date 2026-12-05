@@ -30,7 +30,7 @@ SessionObjectJSON::SessionObjectJSON()
       filledPublicSlotsCount_(0),
       filledPrivateSlotsCount_(0) {}
 
-SessionObjectJSON::~SessionObjectJSON() {}
+SessionObjectJSON::~SessionObjectJSON() = default;
 
 bool SessionObjectJSON::Deserialize(const rapidjson::Value& obj) {
   if (obj.HasMember("id")) {
