@@ -96,6 +96,8 @@ class XLiveAPI {
 
   static std::string GetApiAddress();
 
+  static constexpr std::string_view kApiVersion = "v1";
+
   static std::string BuildEndpoint(std::string endpoint);
 
   void Init();

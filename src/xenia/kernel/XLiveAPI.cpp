@@ -323,7 +323,7 @@ std::string XLiveAPI::GetApiAddress() {
 }
 
 std::string XLiveAPI::BuildEndpoint(std::string endpoint) {
-  return fmt::format("{}{}", GetApiAddress(), endpoint);
+  return fmt::format("{}{}/{}", GetApiAddress(), kApiVersion, endpoint);
 }
 
 void XLiveAPI::Init() {
