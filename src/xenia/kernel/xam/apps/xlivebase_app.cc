@@ -1297,18 +1297,6 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
     return X_E_FAIL;
   }
 
-  const auto module = kernel_state_->GetExecutableModule();
-  xe::xex2_version title_version = {};
-
-  if (module) {
-    xex2_opt_execution_info* info = nullptr;
-    module->GetOptHeader(XEX_HEADER_EXECUTION_INFO, &info);
-
-    if (info) {
-      title_version = info->version();
-    }
-  }
-
   bool route_backend =
       cvars::xstorage_backend &&
       (cvars::xstorage_user_data_backend ||
@@ -1344,12 +1332,12 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
       xe::string_util::copy_and_swap_truncating(
           item_path_ptr, guest_backend_item_path, X_ONLINE_MAX_PATHNAME_LENGTH);
 
-      items_array_ptr[item_index].path_name =
-          static_cast<uint32_t>(guest_backend_item_path.size());
+      items_array_ptr[item_index].path_name = static_cast<uint16_t>(
+          xe::string_util::size_in_bytes(guest_backend_item_path));
       items_array_ptr[item_index].path_name_ptr = item_path_address;
 
       items_array_ptr[item_index].title_id = entry.TitleID();
-      items_array_ptr[item_index].title_version = title_version.value;
+      items_array_ptr[item_index].title_version = entry.TitleVersion();
       items_array_ptr[item_index].owner_puid = entry.OwnerPUID();
       items_array_ptr[item_index].country_id = entry.CountryID();
       items_array_ptr[item_index].content_type = entry.ContentType();
@@ -1475,8 +1463,8 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
       xe::string_util::copy_and_swap_truncating(
           item_path_ptr, guest_item_path.c_str(), X_ONLINE_MAX_PATHNAME_LENGTH);
 
-      items_array_ptr[item_index].path_name =
-          static_cast<uint32_t>(guest_item_path.size());
+      items_array_ptr[item_index].path_name = static_cast<uint16_t>(
+          xe::string_util::size_in_bytes(guest_item_path));
       items_array_ptr[item_index].path_name_ptr = item_path_address;
 
       const uint32_t size_bytes = static_cast<uint32_t>(entry->size());
@@ -1485,11 +1473,10 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
           XCONFIG_USER_CATEGORY, XCONFIG_USER_COUNTRY);
 
       items_array_ptr[item_index].title_id = kernel_state_->title_id();
-      items_array_ptr[item_index].title_version = title_version.value;
+      items_array_ptr[item_index].title_version = 0;
       items_array_ptr[item_index].owner_puid = 0;
       items_array_ptr[item_index].country_id = country_id;
-      items_array_ptr[item_index].content_type =
-          static_cast<uint32_t>(XContentType::kStorageDownload);
+      items_array_ptr[item_index].content_type = X_STORAGE_CONTENT_TYPE_BLOB;
       items_array_ptr[item_index].storage_size =
           size_bytes;  // XStorageDownloadToMemory -> buffer_size 464F07ED
       items_array_ptr[item_index].installed_size =

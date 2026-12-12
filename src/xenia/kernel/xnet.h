@@ -132,6 +132,8 @@ using namespace xe::literals;
 #define X_ONLINE_MAX_PATHNAME_LENGTH                        255
 #define X_STORAGE_MAX_MEMORY_BUFFER_SIZE                    100000000
 #define X_STORAGE_MAX_RESULTS_TO_RETURN                     256
+#define X_STORAGE_CONTENT_TYPE_PACKAGE                      0
+#define X_STORAGE_CONTENT_TYPE_BLOB                         1
 #define X_ONLINE_MAX_XSTRING_VERIFY_LOCALE                  512
 #define X_ONLINE_MAX_XSTRING_VERIFY_STRING_DATA             10
 #define X_MAX_RICHPRESENCE_SIZE_EXTRA                       100 // 4D5308AB uses rich presence string > 64
