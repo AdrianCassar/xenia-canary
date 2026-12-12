@@ -30,6 +30,8 @@ class SigninUI final : public XamDialog {
 
   void ReloadProfiles(bool first_draw, uint32_t flags);
 
+  const xe::ui::ImmediateTexture* LoadProfileIcon(uint64_t xuid);
+
   const std::map<uint8_t, std::string> slot_data_ = {
       {0, "Slot 0"}, {1, "Slot 1"}, {2, "Slot 2"}, {3, "Slot 3"}};
 
@@ -44,6 +46,8 @@ class SigninUI final : public XamDialog {
   std::vector<std::pair<uint64_t, std::string>> profile_data_;
   uint8_t chosen_slots_[XUserMaxUserCount] = {};
   uint64_t chosen_xuids_[XUserMaxUserCount] = {};
+
+  std::map<uint64_t, std::unique_ptr<xe::ui::ImmediateTexture>> profile_icons_;
 
   CreateProfileUIArgs create_profile_args_;
 };

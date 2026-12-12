@@ -135,8 +135,8 @@ void SigninUI::OnDraw(ImGuiIO& io) {
       const auto account = profile_manager_->GetAccount(xuid);
 
       if (slot != XUserIndexAny && account) {
-        xeDrawProfileContent(imgui_drawer(), xuid, slot, account, nullptr, {},
-                             {}, nullptr);
+        xeDrawProfileContent(imgui_drawer(), xuid, slot, account,
+                             LoadProfileIcon(xuid), {}, {}, nullptr);
       }
 
       ImGui::EndGroup();
@@ -187,6 +187,22 @@ void SigninUI::OnDraw(ImGuiIO& io) {
   } else {
     Close();
   }
+}
+
+const xe::ui::ImmediateTexture* SigninUI::LoadProfileIcon(uint64_t xuid) {
+  if (const auto it = profile_icons_.find(xuid); it != profile_icons_.end()) {
+    return it->second.get();
+  }
+
+  const auto icon =
+      profile_manager_->GetAccountIcon(xuid, XTileType::kGamerTile);
+
+  auto& texture = profile_icons_[xuid];
+  if (!icon.empty()) {
+    texture = imgui_drawer()->LoadImGuiIcon(icon);
+  }
+
+  return texture.get();
 }
 
 void SigninUI::ReloadProfiles(bool first_draw, uint32_t flags) {
