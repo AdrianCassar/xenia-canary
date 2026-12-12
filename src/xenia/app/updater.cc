@@ -17,7 +17,9 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <string_view>
 
+#include "third_party/crypto/sha256.h"
 #include "third_party/fmt/include/fmt/format.h"
 #include "third_party/rapidjson/include/rapidjson/document.h"
 #include "third_party/rapidjson/include/rapidjson/rapidjson.h"
@@ -32,6 +34,7 @@
 #include "version.h"
 #include "xenia/app/updater.h"
 #include "xenia/base/logging.h"
+#include "xenia/base/utf8.h"
 #include "xenia/kernel/util/curl_utils.h"
 #include "xenia/kernel/xnet.h"
 
@@ -40,6 +43,11 @@ namespace app {
 namespace {
 
 constexpr uint32_t kRequestError = std::numeric_limits<uint32_t>::max();
+
+struct DownloadTarget {
+  std::ofstream* file;
+  sha256::SHA256* sha256;
+};
 
 size_t WriteResponseToFileCallback(void* contents, size_t size, size_t nmemb,
                                    void* userp) {
@@ -53,10 +61,16 @@ size_t WriteResponseToFileCallback(void* contents, size_t size, size_t nmemb,
     return 0;
   }
 
-  auto* file = static_cast<std::ofstream*>(userp);
-  file->write(static_cast<const char*>(contents),
-              static_cast<std::streamsize>(total_size));
-  return *file ? total_size : 0;
+  auto* target = static_cast<DownloadTarget*>(userp);
+  target->file->write(static_cast<const char*>(contents),
+                      static_cast<std::streamsize>(total_size));
+
+  if (!*target->file) {
+    return 0;
+  }
+
+  target->sha256->add(contents, total_size);
+  return total_size;
 }
 
 }  // namespace
@@ -467,6 +481,8 @@ uint32_t Updater::DownloadLatestNightlyArtifact(
     const std::string& artifact_name, const std::string& output_path,
     std::atomic<bool>& cancel_flag,
     std::function<void(double, double)> progress_callback) const {
+  // TODO(Adrian): Verify the nightly artifact's SHA-256 like
+  // DownloadLatestRelease.
   const std::string endpoint =
       fmt::format("https://nightly.link/{}/{}/workflows/{}/{}/{}", owner_,
                   repo_, workflow_file, branch, artifact_name);
@@ -516,6 +532,7 @@ uint32_t Updater::DownloadLatestRelease(
   }
 
   std::string asset_url;
+  std::string expected_sha256;
 
   for (const auto& asset : document["assets"].GetArray()) {
     if (!asset.IsObject()) {
@@ -527,6 +544,15 @@ uint32_t Updater::DownloadLatestRelease(
         asset.HasMember("browser_download_url") &&
         asset["browser_download_url"].IsString()) {
       asset_url = asset["browser_download_url"].GetString();
+
+      constexpr std::string_view kSha256Prefix = "sha256:";
+      if (asset.HasMember("digest") && asset["digest"].IsString()) {
+        const std::string_view digest = asset["digest"].GetString();
+
+        if (digest.starts_with(kSha256Prefix)) {
+          expected_sha256 = digest.substr(kSha256Prefix.size());
+        }
+      }
       break;
     }
   }
@@ -536,13 +562,20 @@ uint32_t Updater::DownloadLatestRelease(
     return kRequestError;
   }
 
-  return DownloadFile(asset_url, output_path, cancel_flag, progress_callback);
+  if (expected_sha256.empty()) {
+    XELOGW("Asset '{}' has no SHA-256 digest, skipping verification.",
+           asset_name);
+  }
+
+  return DownloadFile(asset_url, output_path, cancel_flag, progress_callback,
+                      expected_sha256);
 }
 
 uint32_t Updater::DownloadFile(
     const std::string& file_endpoint, const std::string& output_path,
     std::atomic<bool>& cancel_flag,
-    std::function<void(double, double)> progress_callback) const {
+    std::function<void(double, double)> progress_callback,
+    const std::string& expected_sha256) const {
   std::filesystem::path temporary_path(output_path);
   temporary_path += ".part";
   std::ofstream file(temporary_path, std::ios::binary | std::ios::trunc);
@@ -564,12 +597,15 @@ uint32_t Updater::DownloadFile(
   ProgressCallbackData callback_data = {.progress_callback = progress_callback,
                                         .cancelled = &cancel_flag};
 
+  sha256::SHA256 sha256;
+  DownloadTarget target = {.file = &file, .sha256 = &sha256};
+
   const bool options_set =
       xe::kernel::util::SetCurlCABundle(curl.get()) == CURLE_OK &&
       xe::kernel::util::SetCurlOptions(
           curl.get(), CURLOPT_URL, file_endpoint.c_str(), CURLOPT_USERAGENT,
           "xenia-canary", CURLOPT_FOLLOWLOCATION, 1L, CURLOPT_WRITEFUNCTION,
-          WriteResponseToFileCallback, CURLOPT_WRITEDATA, &file,
+          WriteResponseToFileCallback, CURLOPT_WRITEDATA, &target,
           CURLOPT_NOPROGRESS, 0L, CURLOPT_XFERINFODATA, &callback_data,
           CURLOPT_XFERINFOFUNCTION, CurlProgressCallback,
           CURLOPT_LOW_SPEED_LIMIT, 1024L, CURLOPT_LOW_SPEED_TIME, 30L);
@@ -605,6 +641,20 @@ uint32_t Updater::DownloadFile(
     }
 
     return static_cast<uint32_t>(response_code);
+  }
+
+  if (!expected_sha256.empty()) {
+    const std::string actual_sha256 = sha256.getHash();
+
+    if (!xe::utf8::equal_case(expected_sha256, actual_sha256)) {
+      XELOGE("Download SHA-256 mismatch: expected {}, got {}", expected_sha256,
+             actual_sha256);
+      std::error_code ec;
+      std::filesystem::remove(temporary_path, ec);
+      return kRequestError;
+    }
+
+    XELOGI("Download SHA-256 verified: {}", actual_sha256);
   }
 
   std::error_code ec;

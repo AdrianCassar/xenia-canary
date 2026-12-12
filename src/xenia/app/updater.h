@@ -111,10 +111,11 @@ class Updater {
       std::atomic<bool>& cancel_flag,
       std::function<void(double, double)> progress_callback) const;
 
-  uint32_t DownloadFile(
-      const std::string& file_endpoint, const std::string& output_path,
-      std::atomic<bool>& cancel_flag,
-      std::function<void(double, double)> progress_callback) const;
+  uint32_t DownloadFile(const std::string& file_endpoint,
+                        const std::string& output_path,
+                        std::atomic<bool>& cancel_flag,
+                        std::function<void(double, double)> progress_callback,
+                        const std::string& expected_sha256 = {}) const;
 
   ChangelogInfo GetRecentCommitMessages(const std::string& branch,
                                         std::atomic<bool>& cancel_flag,
