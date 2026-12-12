@@ -2120,14 +2120,16 @@ X_HRESULT XLiveBaseApp::XStorageBuildServerPath(uint32_t buffer_ptr) {
   uint32_t server_path_length = 0;
 
   if (args->server_path_ptr) {
-    const size_t size_bytes = xe::string_util::size_in_bytes(guest_path, true);
+    // 53510823 passes the queried length in characters, not bytes.
+    const size_t required_length =
+        xe::string_util::size_in_bytes(guest_path, true) / sizeof(char16_t);
 
     // Ensure server path buffer has enough space
     if (args->server_path_length_ptr) {
       server_path_length = xe::load_and_swap<uint32_t>(
           memory_->TranslateVirtual(args->server_path_length_ptr));
 
-      if (server_path_length < size_bytes) {
+      if (server_path_length < required_length) {
         return X_E_INVALIDARG;
       }
     }
