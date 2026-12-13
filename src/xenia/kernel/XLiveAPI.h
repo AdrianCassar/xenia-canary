@@ -170,6 +170,8 @@ class XLiveAPI {
 
   void DeleteSession(uint64_t sessionId);
 
+  void SessionHeartbeat(uint64_t session_id, uint64_t xuid);
+
   void DeleteAllSessionsByMac();
 
   void DeleteSessionsAsync(const std::vector<uint64_t>& session_ids);

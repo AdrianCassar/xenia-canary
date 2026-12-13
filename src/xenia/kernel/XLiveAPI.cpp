@@ -1485,6 +1485,22 @@ void XLiveAPI::DeleteSession(uint64_t sessionId) {
   qos_payload_cache_.erase(sessionId);
 }
 
+// TODO(Adrian): Deprecate once we can detect user logoff better.
+void XLiveAPI::SessionHeartbeat(uint64_t session_id, uint64_t xuid) {
+  const std::string endpoint =
+      BuildEndpoint(fmt::format("title/{:08X}/sessions/{:016x}/heartbeat",
+                                kernel_state()->title_id(), session_id));
+
+  const std::string body = fmt::format(R"({{"xuid":"{:016X}"}})", xuid);
+
+  std::unique_ptr<HTTPResponseObjectJSON> response =
+      Post(endpoint, reinterpret_cast<const uint8_t*>(body.c_str()));
+
+  if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
+    XELOGE("SessionHeartbeat error message: {}", response->Message());
+  }
+}
+
 void XLiveAPI::DeleteAllSessionsByMac() {
   // Since we usually delete on close, we don't want to block main thread on
   // close.

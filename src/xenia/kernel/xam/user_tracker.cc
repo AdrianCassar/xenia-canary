@@ -1824,6 +1824,12 @@ void UserTracker::PeriodicMaintenance(uint64_t xuid, size_t iteration_count) {
     presence_manager->UpdateXboxLiveLocalUsersPresence({user->xuid()});
   }
 
+  // Keep hosted sessions alive on the backend every 5 minutes.
+  // TODO(Adrian): Deprecate once we can detect user logoff better.
+  const auto session_heartbeat_modulo = 5min / periodic_maintenance_interval_;
+  const bool send_session_heartbeat =
+      !(iteration_count % session_heartbeat_modulo);
+
   if (HasOwnedSessions(xuid)) {
     for (const auto& session : user->GetOwnedSessions()) {
       // 1. Check we are host of the session, only the host sends properties to
@@ -1834,6 +1840,11 @@ void UserTracker::PeriodicMaintenance(uint64_t xuid, size_t iteration_count) {
       // for offline session.
       if (session->IsHost() && session->IsCreated() &&
           session->IsXboxLiveSession()) {
+        if (send_session_heartbeat) {
+          xbox_live_api->SessionHeartbeat(session->GetSessionID(),
+                                          user->GetOnlineXUID());
+        }
+
         std::vector<Property> properties;
 
         {
