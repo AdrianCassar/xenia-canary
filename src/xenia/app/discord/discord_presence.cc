@@ -38,7 +38,7 @@ void DiscordPresence::Initialize() {
   handlers.ready = HandleDiscordReady;
   handlers.errored = HandleDiscordError;
   handlers.joinGame = HandleDiscordJoinGame;
-  Discord_Initialize("1193272084797849762", &handlers, 1, nullptr);
+  Discord_Initialize("1581793311939633295", &handlers, 1, nullptr);
   initialized_ = true;
 }
 
