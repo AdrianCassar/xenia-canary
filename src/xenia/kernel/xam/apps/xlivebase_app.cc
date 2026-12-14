@@ -1384,25 +1384,11 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
     std::string item_parent =
         std::filesystem::path(symlink_enumeration_path).parent_path().string();
 
-    // Match Wildcards: /*file.cfg and filename literal file.cfg
-    std::string wildcard_item_filename = filename;
-    std::string item_filename_literal = filename;
-
-    bool has_wildcard = false;
-
-    if (std::find(wildcard_item_filename.begin(), wildcard_item_filename.end(),
-                  '*') != wildcard_item_filename.end()) {
-      has_wildcard = true;
-
-      std::replace(wildcard_item_filename.begin(), wildcard_item_filename.end(),
-                   '*', '?');
-      std::erase(item_filename_literal, '*');
-    }
-
     vfs::Entry* folder = kernel_state_->file_system()->ResolvePath(item_parent);
 
+    // Wildcard (*) matches zero or more characters.
     xe::filesystem::WildcardEngine enumeration_engine;
-    enumeration_engine.SetRule(wildcard_item_filename);
+    enumeration_engine.SetRule(filename);
 
     size_t itr_index = 0;
     std::vector<vfs::Entry*> entries = {};
@@ -1419,14 +1405,6 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
           }
         }
       } while (entry);
-    }
-
-    if (folder && has_wildcard && !item_filename_literal.empty()) {
-      entry = folder->GetChild(item_filename_literal);
-
-      if (entry) {
-        entries.push_back(entry);
-      }
     }
 
     // Total is every matching file, only the first available items are
