@@ -1815,8 +1815,8 @@ dword_result_t XamUserCreateStatsEnumerator_entry(
   }
 
   const uint32_t rows_count = num_rows;
-  const uint32_t extra_column_data = 4;  // Why extra 4 bytes per column?
-  const uint32_t column_size = sizeof(X_USER_STATS_COLUMN) + extra_column_data;
+  const uint32_t column_padding = 4;  // unused
+  const uint32_t column_size = sizeof(X_USER_STATS_COLUMN) + column_padding;
 
   uint32_t buffer_size =
       num_stats_specs *
