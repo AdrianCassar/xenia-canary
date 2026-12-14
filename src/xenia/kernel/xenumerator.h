@@ -12,10 +12,12 @@
 
 #include <vector>
 
+#include "xenia/kernel/json/offers_object_json.h"
 #include "xenia/kernel/xam/achievement_manager.h"
 #include "xenia/kernel/xam/content_manager.h"
 #include "xenia/kernel/xam/user_tracker.h"
 #include "xenia/kernel/xam/xam.h"
+#include "xenia/kernel/xnet.h"
 #include "xenia/kernel/xobject.h"
 
 namespace xe {
@@ -280,6 +282,49 @@ class FriendsEnumerator : public XEnumerator {
 
  private:
   std::vector<X_ONLINE_FRIEND> items_;
+  size_t current_item_ = 0;
+};
+
+struct X_MARKETPLACE_OFFER_ENUM_PRIVATE {
+  xe::be<uint64_t> xuid;
+  xe::be<uint32_t> country;
+  xe::be<uint32_t> language;
+  xe::be<uint32_t> game_rating;
+  xe::be<uint32_t> offer_type;
+  xe::be<uint32_t> unknown_18;
+  xe::be<uint32_t> membership_tier;
+  xe::be<uint32_t> title_id;
+  xe::be<uint32_t> content_categories;
+  xe::be<uint32_t> unknown_28;
+  xe::be<uint32_t> unknown_2C;
+  xe::be<uint32_t> unknown_30;
+  xe::be<uint32_t> buffer_size;
+  xe::be<uint32_t> buffer_ptr;
+  xe::be<uint32_t> unknown_3C;
+  xe::be<uint16_t> unknown_40;
+  xe::be<uint16_t> unknown_42;
+  xe::be<uint32_t> buffer_end_ptr;
+};
+static_assert_size(X_MARKETPLACE_OFFER_ENUM_PRIVATE, 0x48);
+
+class XMarketplaceOfferEnumerator : public XEnumerator {
+ public:
+  XMarketplaceOfferEnumerator(KernelState* kernel_state,
+                              size_t items_per_enumerate)
+      : XEnumerator(kernel_state, items_per_enumerate,
+                    X_MARKETPLACE_OFFER_BUFFER_SIZE) {}
+
+  void AppendItem(const MarketplaceContentOfferInfo& item) {
+    items_.push_back(item);
+  }
+
+  uint32_t WriteItems(uint8_t* buffer_data, uint32_t buffer_size,
+                      uint32_t* written_count) override;
+
+ private:
+  bool Matches(const MarketplaceContentOfferInfo& item) const;
+
+  std::vector<MarketplaceContentOfferInfo> items_;
   size_t current_item_ = 0;
 };
 }  // namespace kernel

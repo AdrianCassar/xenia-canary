@@ -166,6 +166,10 @@ using namespace xe::literals;
 
 #define X_MARKETPLACE_CONTENT_ID_LEN                        20
 #define X_MARKETPLACE_ASSET_SIGNATURE_SIZE                  256
+#define X_MARKETPLACE_OFFER_BUFFER_SIZE                     0x9DC
+#define X_MARKETPLACE_MAX_OFFER_NAME_LENGTH                 100
+#define X_MARKETPLACE_MAX_TITLE_NAME_LENGTH                 100
+#define X_MARKETPLACE_MAX_SELL_TEXT_LENGTH                  1000
     
 #define X_PROPERTY_TYPE_MASK                                0xF0000000
 #define X_PROPERTY_SCOPE_MASK                               0x00008000

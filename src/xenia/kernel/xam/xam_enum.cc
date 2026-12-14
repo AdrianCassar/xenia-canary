@@ -145,8 +145,7 @@ static uint32_t XMarketplaceCreateOfferEnumerator(
     uint32_t user_index, uint32_t app_id, uint32_t open_message,
     uint32_t close_message, uint32_t extra_size, uint32_t item_count,
     uint32_t flags, uint32_t& out_handle) {
-  auto e = make_object<XStaticEnumerator<X_MARKETPLACE_CONTENTOFFER_INFO>>(
-      kernel_state(), item_count);
+  auto e = make_object<XMarketplaceOfferEnumerator>(kernel_state(), item_count);
 
   auto result = e->Initialize(user_index, app_id, open_message, close_message,
                               flags, extra_size, nullptr);
@@ -155,15 +154,13 @@ static uint32_t XMarketplaceCreateOfferEnumerator(
     return result;
   }
 
-  std::vector<X_MARKETPLACE_CONTENTOFFER_INFO> content_offers = {};
+  const auto offers = kernel_state()->GetXboxLiveAPI()->GetOffers();
 
-  for (const auto& content : content_offers) {
-    X_MARKETPLACE_CONTENTOFFER_INFO* item = e->AppendItem();
-
-    *item = content;
+  for (const auto& offer : offers) {
+    e->AppendItem(offer);
   }
 
-  XELOGI("{}: added {} items to enumerator", __func__, e->item_count());
+  XELOGI("{}: added {} offers to enumerator", __func__, offers.size());
 
   out_handle = e->handle();
   return X_ERROR_SUCCESS;

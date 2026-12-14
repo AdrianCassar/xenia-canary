@@ -1823,9 +1823,47 @@ std::vector<X_TITLE_SERVER> XLiveAPI::GetServers() {
   return xlsp_servers_;
 }
 
+std::vector<MarketplaceContentOfferInfo> XLiveAPI::GetOffers() {
+  std::string endpoint = BuildEndpoint(
+      fmt::format("title/{:08X}/offers", kernel_state()->title_id()));
+
+  if (!kernel_state()->xam_state()->user_tracker()->LoggedInToLive()) {
+    return {};
+  }
+
+  if (offers_cached_) {
+    return offers_;
+  }
+
+  std::unique_ptr<HTTPResponseObjectJSON> response = Get(endpoint);
+
+  if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
+    XELOGE("GetOffers error message: {}", response->Message());
+    return offers_;
+  }
+
+  std::unique_ptr<OffersObjectJSON> offers =
+      response->Deserialize<OffersObjectJSON>();
+
+  offers_cached_ = true;
+  offers_ = offers->Offers();
+
+  const std::u16string title_name =
+      xe::to_utf16(kernel_state()->emulator()->title_name());
+
+  for (auto& offer : offers_) {
+    offer.title_id = kernel_state()->title_id();
+    offer.title_name = title_name;
+  }
+
+  return offers_;
+}
+
 void XLiveAPI::ResetTitleState() {
   xlsp_servers_cached_ = false;
   xlsp_servers_.clear();
+  offers_cached_ = false;
+  offers_.clear();
   qos_payload_cache_.clear();
 }
 

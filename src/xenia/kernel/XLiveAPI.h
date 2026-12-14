@@ -30,6 +30,7 @@
 #include "xenia/kernel/json/getusersettings_object_json.h"
 #include "xenia/kernel/json/http_response_object_json.h"
 #include "xenia/kernel/json/leaderboard_object_json.h"
+#include "xenia/kernel/json/offers_object_json.h"
 #include "xenia/kernel/json/page_gamerpics_object_json.h"
 #include "xenia/kernel/json/player_object_json.h"
 #include "xenia/kernel/json/presence_object_json.h"
@@ -184,6 +185,8 @@ class XLiveAPI {
 
   std::vector<X_TITLE_SERVER> GetServers();
 
+  std::vector<MarketplaceContentOfferInfo> GetOffers();
+
   void ResetTitleState();
 
   std::unique_ptr<ServicesObjectJSON> GetServices();
@@ -317,6 +320,10 @@ class XLiveAPI {
   bool xlsp_servers_cached_ = false;
 
   std::vector<X_TITLE_SERVER> xlsp_servers_ = {};
+
+  bool offers_cached_ = false;
+
+  std::vector<MarketplaceContentOfferInfo> offers_ = {};
 
   uint64_t systemlink_id_ = 0;
 

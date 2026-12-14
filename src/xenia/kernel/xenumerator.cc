@@ -9,6 +9,9 @@
 
 #include "xenia/kernel/xenumerator.h"
 
+#include "xenia/kernel/util/guest_string_writer.h"
+#include "xenia/memory.h"
+
 namespace xe {
 namespace kernel {
 
@@ -83,6 +86,94 @@ uint32_t XStaticUntypedEnumerator::WriteItems(uint8_t* buffer_data,
 
   if (written_count) {
     *written_count = static_cast<uint32_t>(actual_count);
+  }
+
+  return X_ERROR_SUCCESS;
+}
+
+bool XMarketplaceOfferEnumerator::Matches(
+    const MarketplaceContentOfferInfo& item) const {
+  if (extra_size() < sizeof(X_MARKETPLACE_OFFER_ENUM_PRIVATE)) {
+    return true;
+  }
+
+  const auto guest =
+      memory()->TranslateVirtual<const X_MARKETPLACE_OFFER_ENUM_PRIVATE*>(
+          guest_object() + sizeof(X_KENUMERATOR));
+
+  // Filter by the requested offer type mask, so match any offer sharing a bit
+  // with it. This is likely the backend's responsibility?
+  if (!(item.offer_type & guest->offer_type)) {
+    return false;
+  }
+
+  // Offers with no category are returned for any category mask.
+  return !item.content_category ||
+         (item.content_category & guest->content_categories);
+}
+
+uint32_t XMarketplaceOfferEnumerator::WriteItems(uint8_t* buffer_data,
+                                                 uint32_t buffer_size,
+                                                 uint32_t* written_count) {
+  if (buffer_size < items_per_enumerate() * item_size()) {
+    return X_ERROR_INSUFFICIENT_BUFFER;
+  }
+
+  auto offers = reinterpret_cast<X_MARKETPLACE_CONTENTOFFER_INFO*>(buffer_data);
+
+  util::GuestStringWriter strings(
+      memory(), reinterpret_cast<char16_t*>(&offers[items_per_enumerate()]));
+
+  const auto write_string = [&strings](const std::u16string& value,
+                                       size_t max_length, xe::be<uint32_t>& ptr,
+                                       xe::be<uint32_t>& length) {
+    const auto string =
+        strings.Write(std::u16string_view(value).substr(0, max_length - 1));
+
+    ptr = string.address;
+    length = string.length;
+  };
+
+  size_t count = 0;
+
+  while (count < items_per_enumerate() && current_item_ < items_.size()) {
+    const auto& item = items_[current_item_++];
+
+    if (!Matches(item)) {
+      continue;
+    }
+
+    X_MARKETPLACE_CONTENTOFFER_INFO& offer = offers[count++];
+    offer = {};
+
+    offer.offer_id = item.offer_id;
+    offer.offer_type = item.offer_type;
+    std::memcpy(offer.content_id, item.content_id, sizeof(offer.content_id));
+    offer.is_unrestricted_license = item.is_unrestricted_license;
+    offer.license_mask = item.license_mask;
+    offer.title_id = item.title_id;
+    offer.content_category = item.content_category;
+    offer.user_has_purchased = item.user_has_purchased;
+    offer.package_size = item.package_size;
+    offer.install_size = item.install_size;
+    offer.asset_id = item.asset_id;
+    offer.purchase_quantity = item.purchase_quantity;
+    offer.points_price = item.points_price;
+
+    write_string(item.offer_name, X_MARKETPLACE_MAX_OFFER_NAME_LENGTH,
+                 offer.offer_name_ptr, offer.offer_name_length);
+    write_string(item.title_name, X_MARKETPLACE_MAX_TITLE_NAME_LENGTH,
+                 offer.title_name_ptr, offer.title_name_length);
+    write_string(item.sell_text, X_MARKETPLACE_MAX_SELL_TEXT_LENGTH,
+                 offer.sell_text_ptr, offer.sell_text_length);
+  }
+
+  if (!count) {
+    return X_ERROR_NO_MORE_FILES;
+  }
+
+  if (written_count) {
+    *written_count = static_cast<uint32_t>(count);
   }
 
   return X_ERROR_SUCCESS;
