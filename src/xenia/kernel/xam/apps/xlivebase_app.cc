@@ -1364,7 +1364,12 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
     }
 
     if (enumerated_backend) {
-      results_ptr->total_num_items = enumerated_files->TotalNumItems();
+      // 544307D1 reads the first item whenever the total is non-zero.
+      const uint32_t num_items_returned = results_ptr->num_items_returned;
+      const uint32_t total_num_items =
+          std::max(enumerated_files->TotalNumItems(), num_items_returned);
+
+      results_ptr->total_num_items = num_items_returned ? total_num_items : 0;
       result = X_E_SUCCESS;
     }
   }
@@ -1396,18 +1401,19 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
 
     vfs::Entry* folder = kernel_state_->file_system()->ResolvePath(item_parent);
 
+    xe::filesystem::WildcardEngine enumeration_engine;
+    enumeration_engine.SetRule(wildcard_item_filename);
+
+    // Only count files matching the pattern.
     uint32_t total_num_items = 0;
 
     if (folder) {
-      for (const auto& child : folder->children()) {
-        if (!(child->attributes() & X_FILE_ATTRIBUTE_DIRECTORY)) {
-          total_num_items += 1;
-        }
-      }
+      total_num_items = static_cast<uint32_t>(
+          std::ranges::count_if(folder->children(), [&](const auto& child) {
+            return !(child->attributes() & X_FILE_ATTRIBUTE_DIRECTORY) &&
+                   enumeration_engine.Match(child->name());
+          }));
     }
-
-    xe::filesystem::WildcardEngine enumeration_engine;
-    enumeration_engine.SetRule(wildcard_item_filename);
 
     size_t itr_index = 0;
     std::vector<vfs::Entry*> entries = {};
