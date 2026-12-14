@@ -1404,17 +1404,6 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
     xe::filesystem::WildcardEngine enumeration_engine;
     enumeration_engine.SetRule(wildcard_item_filename);
 
-    // Only count files matching the pattern.
-    uint32_t total_num_items = 0;
-
-    if (folder) {
-      total_num_items = static_cast<uint32_t>(
-          std::ranges::count_if(folder->children(), [&](const auto& child) {
-            return !(child->attributes() & X_FILE_ATTRIBUTE_DIRECTORY) &&
-                   enumeration_engine.Match(child->name());
-          }));
-    }
-
     size_t itr_index = 0;
     std::vector<vfs::Entry*> entries = {};
 
@@ -1429,7 +1418,7 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
             entries.push_back(entry);
           }
         }
-      } while (entry && entries.size() < available_to_return_items);
+      } while (entry);
     }
 
     if (folder && has_wildcard && !item_filename_literal.empty()) {
@@ -1439,6 +1428,10 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
         entries.push_back(entry);
       }
     }
+
+    // Total is every matching file, only the first available items are
+    // returned.
+    const uint32_t total_num_items = static_cast<uint32_t>(entries.size());
 
     // Files are returned in order from most to least recently modified.
     std::sort(entries.begin(), entries.end(),
