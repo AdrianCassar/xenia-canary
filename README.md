@@ -12,7 +12,7 @@
 
 A fork of [Xenia Canary](https://github.com/xenia-canary/xenia-canary) that adds online multiplayer to Xbox 360 games, over the internet (emulated Xbox Live) or on a local network (Systemlink).
 
-Sessions are matched through [Xenia Web Services](https://github.com/AdrianCassar/Xenia-WebServices#xenia-web-services), a REST API that anyone can self-host. Sessions currently online on the public server are listed at **[xenia-netplay-2a0298c0e3f4.herokuapp.com](https://xenia-netplay-2a0298c0e3f4.herokuapp.com/)**.
+Sessions are matched through [Xenia Web Services](https://github.com/AdrianCassar/Xenia-WebServices#xenia-web-services), a REST API that anyone can self-host. Sessions currently online on the public server are listed at **[openxbl.org](https://openxbl.org/)**.
 
 ## Features
 
