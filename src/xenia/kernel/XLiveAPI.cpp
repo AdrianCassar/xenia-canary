@@ -2211,6 +2211,7 @@ XLiveAPI::XStorageEnumerate(std::string server_path, uint32_t max_items) {
                                        static_cast<int>(server_path.size()));
 
   if (!encoded_url) {
+    curl_easy_cleanup(curl);
     return {};
   }
 
