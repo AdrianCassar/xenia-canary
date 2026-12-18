@@ -72,6 +72,8 @@ class XLiveAPI {
 
   void PrintLibcurlDetails();
 
+  void MigrateLegacyPublicServer() const;
+
   static void IpGetConsoleXnAddr(XNADDR* XnAddr_ptr);
 
   static void GetXnAddrFromSessionObject(SessionObjectJSON session,
@@ -307,6 +309,9 @@ class XLiveAPI {
   const std::string default_local_server_ = "192.168.0.1:36000/";
 
   const std::string default_public_server_ = "https://openxbl.org/";
+
+  const std::string legacy_public_server_ =
+      "https://xenia-netplay-2a0298c0e3f4.herokuapp.com/";
 
   sockaddr_in online_ip_ = {};
 

@@ -77,10 +77,44 @@ XLiveAPI::XLiveAPI() {
   }
 
   PrintLibcurlDetails();
+  MigrateLegacyPublicServer();
 }
 
 XLiveAPI::~XLiveAPI() {
   // TODO(Adrian): Cleanup libcurl multiplexing handles.
+}
+
+void XLiveAPI::MigrateLegacyPublicServer() const {
+  const auto is_legacy = [this](const std::string& address) {
+    return address == legacy_public_server_ ||
+           address + "/" == legacy_public_server_;
+  };
+
+  if (is_legacy(cvars::api_address)) {
+    OVERRIDE_string(api_address, default_public_server_);
+  }
+
+  std::vector<std::string> api_addresses = ParseDelimitedList(cvars::api_list);
+
+  const auto legacy = std::ranges::find_if(api_addresses, is_legacy);
+
+  if (legacy == api_addresses.end()) {
+    return;
+  }
+
+  // Keep its position in the list, without adding a duplicate.
+  *legacy = default_public_server_;
+
+  std::vector<std::string> migrated;
+
+  for (const std::string& address : api_addresses) {
+    if (!is_legacy(address) &&
+        std::ranges::find(migrated, address) == migrated.end()) {
+      migrated.push_back(address);
+    }
+  }
+
+  OVERRIDE_string(api_list, BuildCSVFromVector(migrated));
 }
 
 void XLiveAPI::PrintLibcurlDetails() {
