@@ -20,12 +20,15 @@
 #include "xenia/base/cvar.h"
 #include "xenia/base/logging.h"
 #include "xenia/base/string_util.h"
+#include "xenia/base/system.h"
 #include "xenia/emulator.h"
 #include "xenia/kernel/XLiveAPI.h"
 #include "xenia/kernel/user_module.h"
 #include "xenia/kernel/util/curl_utils.h"
 #include "xenia/kernel/util/friends_util.h"
 #include "xenia/kernel/util/shim_utils.h"
+
+#include "version.h"
 
 DEFINE_string(api_address, "192.168.0.1:36000/",
               "Xenia Server Address e.g. IP:PORT", "Live");
@@ -62,6 +65,14 @@ DEFINE_int32(discord_presence_user_index, 0,
              "Live");
 
 using namespace rapidjson;
+
+static const char* GetUserAgent() {
+  static const std::string user_agent =
+      fmt::format("{}/{} ({})", XE_BUILD_BRANCH, XE_BUILD_COMMIT_SHORT,
+                  xe::GetPlatformDescription());
+
+  return user_agent.c_str();
+}
 
 // TODO:
 // Use the overlapped task for asynchronous curl requests.
@@ -516,7 +527,7 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::Get(std::string endpoint,
   curl_easy_setopt(curl_handle, CURLOPT_URL, endpoint.c_str());
   curl_easy_setopt(curl_handle, CURLOPT_CUSTOMREQUEST, "GET");
   curl_easy_setopt(curl_handle, CURLOPT_HTTPHEADER, headers);
-  curl_easy_setopt(curl_handle, CURLOPT_USERAGENT, "xenia");
+  curl_easy_setopt(curl_handle, CURLOPT_USERAGENT, GetUserAgent());
   curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, callback);
   curl_easy_setopt(curl_handle, CURLOPT_WRITEDATA, (void*)&chunk);
 
@@ -571,7 +582,7 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::Post(std::string endpoint,
 
   curl_easy_setopt(curl_handle, CURLOPT_URL, endpoint.c_str());
   curl_easy_setopt(curl_handle, CURLOPT_CUSTOMREQUEST, "POST");
-  curl_easy_setopt(curl_handle, CURLOPT_USERAGENT, "xenia");
+  curl_easy_setopt(curl_handle, CURLOPT_USERAGENT, GetUserAgent());
   curl_easy_setopt(curl_handle, CURLOPT_POSTFIELDS, data);
 
   if (data_size > 0) {
@@ -652,7 +663,7 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::SendDelete(
 
   curl_easy_setopt(curl_handle, CURLOPT_CUSTOMREQUEST, "DELETE");
   curl_easy_setopt(curl_handle, CURLOPT_HTTPHEADER, headers);
-  curl_easy_setopt(curl_handle, CURLOPT_USERAGENT, "xenia");
+  curl_easy_setopt(curl_handle, CURLOPT_USERAGENT, GetUserAgent());
   curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 5L);
   curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 8L);
 
@@ -720,7 +731,7 @@ std::vector<HTTPResponseObjectJSON> XLiveAPI::GetMulti(
     curl_easy_setopt(curl_handle, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl_handle, CURLOPT_CUSTOMREQUEST, "GET");
     curl_easy_setopt(curl_handle, CURLOPT_HTTPHEADER, headers);
-    curl_easy_setopt(curl_handle, CURLOPT_USERAGENT, "xenia");
+    curl_easy_setopt(curl_handle, CURLOPT_USERAGENT, GetUserAgent());
     curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, callback);
     curl_easy_setopt(curl_handle, CURLOPT_WRITEDATA, task.get());
 
@@ -1934,6 +1945,7 @@ bool XLiveAPI::Heartbeat() const {
 
   util::SetCurlCABundle(curl);
   curl_easy_setopt(curl, CURLOPT_URL, endpoint.c_str());
+  curl_easy_setopt(curl, CURLOPT_USERAGENT, GetUserAgent());
   curl_easy_setopt(curl, CURLOPT_NOBODY, 1L);
   curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 5L);
   curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8L);
