@@ -31,7 +31,7 @@ DEFINE_string(api_address, "192.168.0.1:36000/",
               "Xenia Server Address e.g. IP:PORT", "Live");
 
 DEFINE_string(
-    api_list, "https://xenia-netplay-2a0298c0e3f4.herokuapp.com/,",
+    api_list, "https://openxbl.org/,",
     "Comma delimited list URL1, URL2 (Max 10). Set api_address during runtime.",
     "Live");
 

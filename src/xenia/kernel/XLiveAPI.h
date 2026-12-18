@@ -306,8 +306,7 @@ class XLiveAPI {
  private:
   const std::string default_local_server_ = "192.168.0.1:36000/";
 
-  const std::string default_public_server_ =
-      "https://xenia-netplay-2a0298c0e3f4.herokuapp.com/";
+  const std::string default_public_server_ = "https://openxbl.org/";
 
   sockaddr_in online_ip_ = {};
 
