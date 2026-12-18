@@ -138,10 +138,13 @@ int HostTransport::EventSelect(uint64_t native_event_handle, uint32_t flags,
 // would never be signalled again after resetting its event on a timeout.
 void HostTransport::WatchEvents() {
   while (!stop_event_watcher_) {
-    const uint64_t queued = QueuedReceiveBytes();
+    {
+      std::lock_guard<std::mutex> lock(event_watcher_mutex_);
+      const uint64_t queued = QueuedReceiveBytes();
 
-    if (queued > last_queued_bytes_.exchange(queued)) {
-      event_signal_();
+      if (queued > last_queued_bytes_.exchange(queued)) {
+        event_signal_();
+      }
     }
 
     WaitForEventWatcherStop(kEventWatchInterval);

@@ -110,7 +110,10 @@ int HostTransport::SendTo(const uint8_t* buf, uint32_t len, const sockaddr* to,
   return ret;
 }
 
-void HostTransport::EventReset() { last_queued_bytes_ = QueuedReceiveBytes(); }
+void HostTransport::EventReset() {
+  std::lock_guard<std::mutex> lock(event_watcher_mutex_);
+  last_queued_bytes_ = QueuedReceiveBytes();
+}
 
 void HostTransport::StopEventWatcher() {
   {

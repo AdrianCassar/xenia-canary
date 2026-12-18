@@ -308,6 +308,7 @@ void HostTransport::WatchEvents() {
         poll(&poll_fd, 1, static_cast<int>(kEventWatchInterval.count()));
     const short revents = ready > 0 ? poll_fd.revents : 0;
 
+    std::unique_lock<std::mutex> lock(event_watcher_mutex_);
     bool signal = false;
 
     // Data to read or a connection to accept.
@@ -358,6 +359,8 @@ void HostTransport::WatchEvents() {
     if (signal) {
       event_signal_();
     }
+
+    lock.unlock();
 
     // Something is still ready, so wait before looking again.
     if (ready > 0) {

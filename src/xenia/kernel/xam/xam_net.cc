@@ -545,18 +545,24 @@ dword_result_t NetDll_WSACloseEvent_entry(dword_t event_handle) {
 }
 DECLARE_XAM_EXPORT1(NetDll_WSACloseEvent, kNetworking, kImplemented);
 
+// Stops every socket using the event from signalling it again for data that's
+// already queued.
+static void MarkEventDataSeen(uint32_t event_handle) {
+  auto sockets = kernel_state()->object_table()->GetObjectsByType<XSocket>();
+
+  for (const auto& socket : sockets) {
+    socket->EventReset(event_handle);
+  }
+}
+
 dword_result_t NetDll_WSAResetEvent_entry(dword_t event_handle) {
+  MarkEventDataSeen(event_handle);
+
   X_STATUS result = xboxkrnl::xeNtClearEvent(event_handle);
   if (XFAILED(result)) {
     uint32_t error = xboxkrnl::xeRtlNtStatusToDosError(result);
     XThread::SetLastError(error);
     return 0;
-  }
-
-  auto sockets = kernel_state()->object_table()->GetObjectsByType<XSocket>();
-
-  for (const auto& socket : sockets) {
-    socket->EventReset(event_handle);
   }
 
   return 1;
@@ -2501,6 +2507,12 @@ dword_result_t NetDll_WSAEventSelect_entry(dword_t caller,
   if (!ev) {
     XThread::SetLastError(X_WSA_ERROR::X_WSAENOTSOCK);
     return -1;
+  }
+
+  // Clears the event, 4D5307DC never resets it and relies on this.
+  if (flags) {
+    MarkEventDataSeen(event_handle);
+    ev->Reset();
   }
 
   int ret = socket->WSAEventSelect(event_handle, ev->native_handle(), flags);
