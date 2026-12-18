@@ -16,6 +16,8 @@
 
 namespace xe {
 namespace kernel {
+constexpr uint32_t kGamerpicSmallTileOffset = 0x10000;
+
 struct Gamerpic {
   std::string id;
   uint32_t likes;

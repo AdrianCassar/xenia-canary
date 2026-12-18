@@ -80,7 +80,7 @@ Gamerpic TitleGamerpicsObjectJSON::DeserializeGamerpic(
 
     // Backend only provides the big tile, small tiles are stored at the same
     // index in the 0x1XXXX range (e.g. 20000 -> 10000).
-    gamepic.small_tile_id = gamepic.big_tile_id - 0x10000;
+    gamepic.small_tile_id = gamepic.big_tile_id - kGamerpicSmallTileOffset;
   }
 
   assert_not_zero(gamepic.small_tile_id);

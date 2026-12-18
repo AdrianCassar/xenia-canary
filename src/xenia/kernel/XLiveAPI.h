@@ -12,6 +12,7 @@
 
 #include <future>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <thread>
 #include <unordered_set>
@@ -61,6 +62,14 @@ using user_settings_map =
 using gamerpics_pair = std::pair<std::vector<uint8_t>, std::vector<uint8_t>>;
 
 namespace kernel {
+
+struct RandomGamerpic {
+  uint32_t title_id;
+  uint32_t big_tile_id;
+  uint32_t small_tile_id;
+  std::vector<uint8_t> big_tile;
+  std::vector<uint8_t> small_tile;
+};
 
 class XLiveAPI {
  public:
@@ -257,7 +266,7 @@ class XLiveAPI {
   std::map<uint64_t, std::vector<uint8_t>> GetMultiGamerpicsFromXUIDs(
       std::set<uint64_t> xuids, bool fsmall = false);
 
-  std::vector<uint8_t> DownloadRandomGamerpic();
+  std::optional<RandomGamerpic> DownloadRandomGamerpic();
 
   std::future<std::map<uint64_t, std::shared_ptr<xe::ui::ImmediateTexture>>>
   GetFriendsGamerpicsAsync(const uint64_t xuid, ui::ImGuiDrawer* imgui_drawer);

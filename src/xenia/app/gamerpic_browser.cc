@@ -165,6 +165,7 @@ void TitleGamerpicBrowser::OnDraw(ImGuiIO& io) {
 
     ProcessPageResult();
     ProcessOpenTitleResult();
+    ProcessRandomGamerpicResult();
 
     // If we have dashboard info then load dashboard gamerpics in the background
     if (!downloaded_dash_gamerpics) {
@@ -978,34 +979,17 @@ void TitleGamerpicBrowser::UpdateGamerpicIfRequested(
         if (gamerpics->at(game.id).contains(new_gamerpic_.big_tile_id)) {
           const auto& gamerpic_data =
               gamerpics->at(game.id).at(new_gamerpic_.big_tile_id);
-          const auto user_tracker = kernel_state_->xam_state()->user_tracker();
 
-          updated = user_tracker->UpdateUserGamerpic(
-              profile_->xuid(), game.id, new_gamerpic_.big_tile_id,
-              new_gamerpic_.small_tile_id, small_gamerpic_.get(),
-              gamerpic_data);
+          updated = ApplyGamerpic(profile_->xuid(), game.id,
+                                  new_gamerpic_.big_tile_id,
+                                  new_gamerpic_.small_tile_id,
+                                  small_gamerpic_.get(), gamerpic_data);
         }
       }
 
       if (updated) {
-        // XUIDs -> Title IDs -> Settings
-        user_settingids_map settings = {};
-
-        settings[profile_->GetOnlineXUID()][xe::kernel::kDashboardID].push_back(
-            kernel::xam::UserSettingId::XPROFILE_GAMERCARD_PICTURE_KEY);
-
-        // Profile settings are sent along with profile registration, therefore
-        // it doesn't matter if this fails due to profile not existing on the
-        // backend.
-        if (!kernel_state_->GetXboxLiveAPI()->SetUsersSettings(settings)) {
-          XELOGW("Updating Backend Gamerpic Setting Failed!");
-        }
-
         new_gamerpic_ = {};
         small_gamerpic_ = {};
-
-        picture_key_setting_ = GetGamerPictureKey();
-        LoadGamerpic();
       } else {
         XELOGW("Updating Gamerpic Failed!");
       }
@@ -1013,6 +997,41 @@ void TitleGamerpicBrowser::UpdateGamerpicIfRequested(
       update_gamerpic_ = false;
     }
   }
+}
+
+bool TitleGamerpicBrowser::ApplyGamerpic(uint64_t xuid, uint32_t title_id,
+                                         uint32_t big_tile_id,
+                                         uint32_t small_tile_id,
+                                         std::vector<uint8_t> small_tile,
+                                         std::vector<uint8_t> big_tile) {
+  const auto user_tracker = kernel_state_->xam_state()->user_tracker();
+
+  if (!user_tracker->UpdateUserGamerpic(xuid, title_id, big_tile_id,
+                                        small_tile_id, small_tile, big_tile)) {
+    return false;
+  }
+
+  const auto profile = kernel_state_->xam_state()->GetUserProfile(xuid);
+
+  // XUIDs -> Title IDs -> Settings
+  user_settingids_map settings = {};
+
+  settings[profile->GetOnlineXUID()][xe::kernel::kDashboardID].push_back(
+      kernel::xam::UserSettingId::XPROFILE_GAMERCARD_PICTURE_KEY);
+
+  // Profile settings are sent along with profile registration, therefore it
+  // doesn't matter if this fails due to profile not existing on the backend.
+  if (!kernel_state_->GetXboxLiveAPI()->SetUsersSettings(settings)) {
+    XELOGW("Updating Backend Gamerpic Setting Failed!");
+  }
+
+  // Another profile may have been selected since the gamerpic was requested.
+  if (profile == profile_) {
+    picture_key_setting_ = GetGamerPictureKey();
+    LoadGamerpic();
+  }
+
+  return true;
 }
 
 // Never blocks, a failed request is retried in the background.
@@ -1108,6 +1127,26 @@ void TitleGamerpicBrowser::ProcessOpenTitleResult() {
   gamerpic_args_.browser_open = true;
 }
 
+void TitleGamerpicBrowser::ProcessRandomGamerpicResult() {
+  if (!IsFutureReady(random_gamerpic_)) {
+    return;
+  }
+
+  const auto gamerpic = random_gamerpic_.get();
+
+  if (!gamerpic.has_value()) {
+    XELOGW("{}: Failed to download random gamerpic!", __func__);
+    random_gamerpic_failed_ = true;
+    return;
+  }
+
+  if (!ApplyGamerpic(random_gamerpic_xuid_, gamerpic->title_id,
+                     gamerpic->big_tile_id, gamerpic->small_tile_id,
+                     gamerpic->small_tile, gamerpic->big_tile)) {
+    XELOGW("Updating Gamerpic Failed!");
+  }
+}
+
 void TitleGamerpicBrowser::RetryFailedRequests() {
   if (page_load_failed_) {
     gamerpic_page_ = LoadPageAsync(requested_page_pos_);
@@ -1125,6 +1164,7 @@ void TitleGamerpicBrowser::RetryFailedRequests() {
   }
 
   open_title_failed_ = false;
+  random_gamerpic_failed_ = false;
 }
 
 // Gamerpic on the left with the profile selector and dashboard gamerpics
@@ -1173,11 +1213,15 @@ void TitleGamerpicBrowser::DrawProfileCard() {
   }
   ImGui::EndDisabled();
 
+  const float random_btn_width =
+      ImGui::CalcTextSize("Random").x + style.FramePadding.x * 2.0f;
+
   ImGui::BeginDisabled(!downloaded_dash_gamerpics);
-  if (ImGui::Button(downloaded_dash_gamerpics
-                        ? "Dashboard Gamerpics###DashboardGamerpics"
-                        : "Loading Dashboard...###DashboardGamerpics",
-                    ImVec2(controls_width, 0))) {
+  if (ImGui::Button(
+          downloaded_dash_gamerpics
+              ? "Dashboard Gamerpics###DashboardGamerpics"
+              : "Loading Dashboard...###DashboardGamerpics",
+          ImVec2(controls_width - random_btn_width - style.ItemSpacing.x, 0))) {
     selected_title_gamerpics_ =
         GetDashboardTitleResult(dashboard_title_, max_retry_count_);
     gamerpic_args_.browser_open = true;
@@ -1185,6 +1229,25 @@ void TitleGamerpicBrowser::DrawProfileCard() {
   ImGui::EndDisabled();
 
   ImGui::SetItemTooltip("Show Xbox 360 Dashboard Gamerpics");
+
+  ImGui::SameLine();
+
+  const bool loading_random_gamerpic = random_gamerpic_.valid();
+
+  ImGui::BeginDisabled(profile_ == nullptr || loading_random_gamerpic);
+  if (ImGui::Button(loading_random_gamerpic ? "...###RandomGamerpic"
+                                            : "Random###RandomGamerpic",
+                    ImVec2(random_btn_width, 0))) {
+    random_gamerpic_failed_ = false;
+    random_gamerpic_xuid_ = profile_->xuid();
+    random_gamerpic_ =
+        RunDetachedAsync([xlive_api = kernel_state_->GetXboxLiveAPI()]() {
+          return xlive_api->DownloadRandomGamerpic();
+        });
+  }
+  ImGui::EndDisabled();
+
+  ImGui::SetItemTooltip("Set a random gamerpic");
 
   ImGui::EndGroup();
   ImGui::PopStyleVar();
@@ -1220,8 +1283,8 @@ void TitleGamerpicBrowser::DrawStatus() {
       supported_titles_result_.get().empty() &&
       supported_titles_retry_count_ >= max_retry_count_;
 
-  if (page_load_failed_ || open_title_failed_ || dashboard_failed ||
-      supported_titles_failed) {
+  if (page_load_failed_ || open_title_failed_ || random_gamerpic_failed_ ||
+      dashboard_failed || supported_titles_failed) {
     ImGui::AlignTextToFramePadding();
     ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
                        "Unable to reach xboxgamer.pics, some content failed to "

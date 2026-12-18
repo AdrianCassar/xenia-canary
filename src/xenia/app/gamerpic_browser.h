@@ -14,6 +14,7 @@
 #include <optional>
 #include <vector>
 
+#include "xenia/kernel/XLiveAPI.h"
 #include "xenia/kernel/json/page_gamerpics_object_json.h"
 #include "xenia/kernel/json/title_gamerpics_object_json.h"
 #include "xenia/kernel/kernel_state.h"
@@ -120,6 +121,10 @@ class TitleGamerpicBrowser final : public ui::ImGuiDialog {
 
   void UpdateGamerpicIfRequested(xe::kernel::GameTitle game);
 
+  bool ApplyGamerpic(uint64_t xuid, uint32_t title_id, uint32_t big_tile_id,
+                     uint32_t small_tile_id, std::vector<uint8_t> small_tile,
+                     std::vector<uint8_t> big_tile);
+
   std::set<uint32_t> GetSupportedTitlesResult(
       std::shared_future<std::set<uint32_t>>& supported_title_future,
       uint32_t retry_count);
@@ -134,6 +139,8 @@ class TitleGamerpicBrowser final : public ui::ImGuiDialog {
   void ProcessPageResult();
 
   void ProcessOpenTitleResult();
+
+  void ProcessRandomGamerpicResult();
 
   void RetryFailedRequests();
 
@@ -205,6 +212,10 @@ class TitleGamerpicBrowser final : public ui::ImGuiDialog {
   // Title requested via "Open Title" which isn't on the current page.
   std::future<xe::kernel::TitleGamerpicsObjectJSON> open_title_;
   bool open_title_failed_ = false;
+
+  std::future<std::optional<xe::kernel::RandomGamerpic>> random_gamerpic_;
+  uint64_t random_gamerpic_xuid_ = 0;
+  bool random_gamerpic_failed_ = false;
 
   xe::kernel::PageGamerpicsObjectJSON current_page_;
   std::future<PageResult> gamerpic_page_;

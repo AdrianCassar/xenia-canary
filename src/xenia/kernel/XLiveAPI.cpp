@@ -2717,42 +2717,56 @@ std::shared_future<gamerpics_pair> XLiveAPI::DownloadCompleteGamerpic(
   return gamerpic.share();
 }
 
-std::vector<uint8_t> XLiveAPI::DownloadRandomGamerpic() {
+std::optional<RandomGamerpic> XLiveAPI::DownloadRandomGamerpic() {
   const std::string endpoint =
-      fmt::format("https://xboxgamer.pics/api/random/gamerpics?count=1");
+      "https://xboxgamer.pics/api/random/gamerpics?count=1";
 
-  std::unique_ptr<HTTPResponseObjectJSON> response = Get(endpoint);
+  std::unique_ptr<HTTPResponseObjectJSON> response =
+      Get(endpoint, kGamerpicAPITimeout);
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
     XELOGE("{} error message: {}", __func__, response->Message());
-    assert_always();
 
-    return {};
+    return std::nullopt;
   }
-
-  std::string gamerpic_path;
 
   Document document;
   document.Parse(response->RawResponse().response);
 
-  if (document.IsArray()) {
-    const auto gamerpic = document.GetArray();
+  if (!document.IsArray() || document.Empty() || !document[0].IsString()) {
+    XELOGE("{}: Unexpected response", __func__);
 
-    if (gamerpic.Size() > 0) {
-      gamerpic_path = gamerpic[0].GetString();
-    }
+    return std::nullopt;
   }
 
-  if (gamerpic_path.empty()) {
-    return {};
+  // e.g. https://assets.xboxgamer.pics/titles/555307e5/28001.png
+  const std::filesystem::path gamerpic_path = document[0].GetString();
+
+  RandomGamerpic gamerpic = {};
+
+  gamerpic.title_id = string_util::from_string<uint32_t>(
+      gamerpic_path.parent_path().filename().string(), true);
+  gamerpic.big_tile_id =
+      string_util::from_string<uint32_t>(gamerpic_path.stem().string(), true);
+
+  if (!gamerpic.title_id || gamerpic.big_tile_id <= kGamerpicSmallTileOffset) {
+    XELOGE("{}: Unexpected gamerpic URL {}", __func__, document[0].GetString());
+
+    return std::nullopt;
   }
 
-  const std::string endpoint_gamerpic =
-      fmt::format("https://xboxgamer.pics/{}", gamerpic_path);
+  gamerpic.small_tile_id = gamerpic.big_tile_id - kGamerpicSmallTileOffset;
 
-  std::vector<uint8_t> tile = XStorageDownload(endpoint_gamerpic);
+  gamerpic.big_tile =
+      DownloadGamerpicTile(gamerpic.title_id, gamerpic.big_tile_id);
+  gamerpic.small_tile =
+      DownloadGamerpicTile(gamerpic.title_id, gamerpic.small_tile_id);
 
-  return tile;
+  if (gamerpic.big_tile.empty() || gamerpic.small_tile.empty()) {
+    return std::nullopt;
+  }
+
+  return gamerpic;
 }
 
 std::future<std::map<uint64_t, std::shared_ptr<xe::ui::ImmediateTexture>>>
