@@ -11,6 +11,9 @@
 #define XENIA_KERNEL_HOST_TRANSPORT_H_
 
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <thread>
 
 #include "xenia/kernel/socket_transport.h"
@@ -75,6 +78,7 @@ class HostTransport final : public SocketTransport {
   void RememberPeer();
 
   void StopEventWatcher();
+  void WaitForEventWatcherStop(std::chrono::milliseconds timeout);
   void WatchEvents();
 
   // How much data the host has queued to receive, or 0 if it can't tell.
@@ -102,6 +106,8 @@ class HostTransport final : public SocketTransport {
   // Linux, which has no WSAEventSelect, and more data arriving on Windows.
   std::thread event_watcher_;
   std::atomic<bool> stop_event_watcher_ = false;
+  std::mutex event_watcher_mutex_;
+  std::condition_variable event_watcher_stopped_;
   uint32_t event_flags_ = 0;
   std::function<void()> event_signal_;
 

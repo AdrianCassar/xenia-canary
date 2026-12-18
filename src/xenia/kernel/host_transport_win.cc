@@ -144,7 +144,7 @@ void HostTransport::WatchEvents() {
       event_signal_();
     }
 
-    std::this_thread::sleep_for(kEventWatchInterval);
+    WaitForEventWatcherStop(kEventWatchInterval);
   }
 }
 

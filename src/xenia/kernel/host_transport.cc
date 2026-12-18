@@ -113,11 +113,22 @@ int HostTransport::SendTo(const uint8_t* buf, uint32_t len, const sockaddr* to,
 void HostTransport::EventReset() { last_queued_bytes_ = QueuedReceiveBytes(); }
 
 void HostTransport::StopEventWatcher() {
-  stop_event_watcher_ = true;
+  {
+    std::lock_guard<std::mutex> lock(event_watcher_mutex_);
+    stop_event_watcher_ = true;
+  }
+
+  event_watcher_stopped_.notify_all();
 
   if (event_watcher_.joinable()) {
     event_watcher_.join();
   }
+}
+
+void HostTransport::WaitForEventWatcherStop(std::chrono::milliseconds timeout) {
+  std::unique_lock<std::mutex> lock(event_watcher_mutex_);
+  event_watcher_stopped_.wait_for(
+      lock, timeout, [this] { return stop_event_watcher_.load(); });
 }
 
 TransportSelect::TransportSelect(bool use_read, bool use_write, bool use_except)

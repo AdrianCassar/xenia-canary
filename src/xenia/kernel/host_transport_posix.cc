@@ -361,7 +361,7 @@ void HostTransport::WatchEvents() {
 
     // Something is still ready, so wait before looking again.
     if (ready > 0) {
-      std::this_thread::sleep_for(kEventWatchInterval);
+      WaitForEventWatcherStop(kEventWatchInterval);
     }
   }
 }
