@@ -2372,7 +2372,7 @@ X_HRESULT XLiveBaseApp::XContentGetMarketplaceCounts(uint32_t buffer_ptr) {
   const auto user_profile = kernel_state_->xam_state()->GetUserProfile(
       marketplace_counts_ptr->user_index);
 
-  XELOGI("{}: Content Categories: {:08X}", __func__,
+  XELOGD("{}: Content Categories: {:08X}", __func__,
          marketplace_counts_ptr->content_categories.get());
 
   return X_E_SUCCESS;
