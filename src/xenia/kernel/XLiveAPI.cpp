@@ -75,8 +75,7 @@ static const char* GetUserAgent() {
 }
 
 // TODO:
-// Use the overlapped task for asynchronous curl requests.
-// API endpoint lookup table
+// Slow HTTP calls delay other overlapped calls on the kernel dispatch thread.
 
 // https://patents.google.com/patent/US20060287099A1
 namespace xe {
