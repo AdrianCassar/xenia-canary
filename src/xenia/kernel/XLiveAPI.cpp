@@ -561,13 +561,14 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::Post(std::string endpoint,
                                                        const uint8_t* data,
                                                        size_t data_size) {
   response_data chunk = {};
-  CURL* curl_handle = curl_easy_init();
-  CURLcode result;
 
   if (GetInitState() == InitState::Failed) {
     XELOGE("XLiveAPI::Post: Initialization failed");
     return PraseResponse(chunk);
   }
+
+  CURL* curl_handle = curl_easy_init();
+  CURLcode result;
 
   if (!curl_handle) {
     XELOGE("XLiveAPI::Post: Cannot initialize CURL");
@@ -707,10 +708,6 @@ std::vector<HTTPResponseObjectJSON> XLiveAPI::GetMulti(
   if (headers == nullptr) {
     return {};
   }
-
-  curl_easy_setopt(curl_multi_handle, CURLOPT_HTTP_VERSION,
-                   CURL_HTTP_VERSION_2_0);
-  // curl_easy_setopt(curl_multi_handle, CURLOPT_PIPEWAIT, 1L);
 
   std::unordered_map<CURL*, std::unique_ptr<response_data>> tasks;
 
