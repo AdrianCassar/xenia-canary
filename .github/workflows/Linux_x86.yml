@@ -124,16 +124,14 @@ jobs:
             exit 1
           fi
 
-          path="artifacts/release"
-          mkdir -p $path
-          cp LICENSE $path/LICENSE
-          cp "$binary" $path/xenia_canary_netplay
+          path="xenia_canary_netplay_linux.zip"
+          zip -j9 $path "$binary" LICENSE
           echo "path=$path" >> $GITHUB_OUTPUT
 
       - name: Upload Xenia Canary artifact
         if: ${{ steps.prepare_artifacts.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
-          name: xenia_canary_netplay_linux.zip
           path: ${{ steps.prepare_artifacts.outputs.path }}
           if-no-files-found: error
+          archive: false
