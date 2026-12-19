@@ -400,5 +400,31 @@ uint32_t FriendsEnumerator::WriteItems(uint8_t* buffer_data,
 
   return X_ERROR_SUCCESS;
 }
+
+uint32_t XUserStatsEnumerator::WriteItems(uint8_t* buffer_data,
+                                          uint32_t buffer_size,
+                                          uint32_t* written_count) {
+  if (!results_) {
+    return X_ERROR_NO_MORE_FILES;
+  }
+
+  const uint32_t results_size =
+      std::min(buffer_size, static_cast<uint32_t>(item_size()));
+
+  // The results hold pointers, so they're laid out in the caller's buffer.
+  if (!results_->WriteResults(memory()->HostToGuestVirtual(buffer_data),
+                              results_size)) {
+    return X_ERROR_INSUFFICIENT_BUFFER;
+  }
+
+  results_.reset();
+
+  if (written_count) {
+    *written_count = 1;
+  }
+
+  return X_ERROR_SUCCESS;
+}
+
 }  // namespace kernel
 }  // namespace xe

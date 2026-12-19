@@ -1832,8 +1832,8 @@ dword_result_t XamUserCreateStatsEnumerator_entry(
     buffer_size += column_size * rows_count * columns_count;
   }
 
-  auto e = object_ref<XStaticUntypedEnumerator>(
-      new XStaticUntypedEnumerator(kernel_state(), rows_count, buffer_size));
+  auto e = object_ref<XUserStatsEnumerator>(
+      new XUserStatsEnumerator(kernel_state(), rows_count, buffer_size));
 
   const X_STATUS result =
       e->Initialize(XUserIndexNone, 0xFB, 0xB0023, 0xB0024, 0);
@@ -1864,28 +1864,9 @@ dword_result_t XamUserCreateStatsEnumerator_entry(
   const ReadUserStatsObjectJSON enumerate_stats(title_id_, stats_specs,
                                                 enumerate_params);
 
-  std::unique_ptr<LeaderboardObjectJSON> leaderboards =
-      kernel_state()->GetXboxLiveAPI()->EnumerateLeaderboards(enumerate_stats);
-
-  // Memory Layout:
-  // X_USER_STATS_READ_RESULTS
-  // X_USER_STATS_VIEW[]
-  // X_USER_STATS_ROW[]
-  // X_USER_STATS_COLUMN[]
-
   // 4E4D07D1 expects result to create session.
-
-  // Results are copied into the guest buffer during enumeration therefore,
-  // pointers within the results must remain valid.
-  const uint32_t results_address =
-      kernel_state()->memory()->SystemHeapAlloc(buffer_size);
-
-  leaderboards->WriteResults(results_address, buffer_size);
-
-  uint8_t* results_out_ptr = reinterpret_cast<uint8_t*>(e->AppendItem());
-
-  std::memcpy(results_out_ptr,
-              kernel_memory()->TranslateVirtual(results_address), buffer_size);
+  e->SetResults(
+      kernel_state()->GetXboxLiveAPI()->EnumerateLeaderboards(enumerate_stats));
 
   *buffer_size_ptr = buffer_size;
 

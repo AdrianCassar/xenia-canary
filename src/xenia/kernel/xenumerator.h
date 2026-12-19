@@ -10,8 +10,11 @@
 #ifndef XENIA_KERNEL_XENUMERATOR_H_
 #define XENIA_KERNEL_XENUMERATOR_H_
 
+#include <memory>
+#include <utility>
 #include <vector>
 
+#include "xenia/kernel/json/leaderboard_object_json.h"
 #include "xenia/kernel/json/offers_object_json.h"
 #include "xenia/kernel/xam/achievement_manager.h"
 #include "xenia/kernel/xam/content_manager.h"
@@ -326,6 +329,23 @@ class XMarketplaceOfferEnumerator : public XEnumerator {
 
   std::vector<MarketplaceContentOfferInfo> items_;
   size_t current_item_ = 0;
+};
+
+class XUserStatsEnumerator : public XEnumerator {
+ public:
+  XUserStatsEnumerator(KernelState* kernel_state, size_t items_per_enumerate,
+                       size_t results_size)
+      : XEnumerator(kernel_state, items_per_enumerate, results_size) {}
+
+  void SetResults(std::unique_ptr<LeaderboardObjectJSON> results) {
+    results_ = std::move(results);
+  }
+
+  uint32_t WriteItems(uint8_t* buffer_data, uint32_t buffer_size,
+                      uint32_t* written_count) override;
+
+ private:
+  std::unique_ptr<LeaderboardObjectJSON> results_;
 };
 }  // namespace kernel
 }  // namespace xe
