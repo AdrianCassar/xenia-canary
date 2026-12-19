@@ -1833,7 +1833,7 @@ dword_result_t XamUserCreateStatsEnumerator_entry(
   }
 
   auto e = object_ref<XStaticUntypedEnumerator>(
-      new XStaticUntypedEnumerator(kernel_state(), 1, buffer_size));
+      new XStaticUntypedEnumerator(kernel_state(), rows_count, buffer_size));
 
   const X_STATUS result =
       e->Initialize(XUserIndexNone, 0xFB, 0xB0023, 0xB0024, 0);
