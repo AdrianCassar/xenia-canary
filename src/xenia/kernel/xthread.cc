@@ -136,6 +136,11 @@ void XThread::SetLastError(uint32_t error_code) {
   thread->set_last_error(error_code);
 }
 
+bool XThread::SetLastErrorResult(uint32_t error_code) {
+  SetLastError(error_code);
+  return error_code == X_ERROR_SUCCESS;
+}
+
 uint32_t XThread::last_error() { return guest_object<X_KTHREAD>()->last_error; }
 
 void XThread::set_last_error(uint32_t error_code) {

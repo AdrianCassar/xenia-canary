@@ -2079,6 +2079,8 @@ X_STATUS Emulator::CompleteLaunch(const std::filesystem::path& path,
   // NetDll_XNetGetTitleXnAddr
   kernel_state()->GetXboxLiveAPI()->Init();
 
+  kernel_state()->GetXboxLiveAPI()->DownloadHostRedirects();
+
   kernel_state()->xam_state()->StartPeriodicMaintenance();
 
   // Resume the main thread now.

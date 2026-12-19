@@ -102,8 +102,6 @@ class XLiveAPI {
 
   bool SelectNetworkMode(uint32_t mode);
 
-  void SetXHttp(bool state) const;
-
   void SetBindInterface(bool state) const;
 
   static std::string GetApiAddress();
@@ -133,6 +131,8 @@ class XLiveAPI {
   static sockaddr_in Getwhoami(const std::string& endpoint);
 
   void DownloadPortMappings();
+
+  void DownloadHostRedirects();
 
   std::unique_ptr<HTTPResponseObjectJSON> RegisterPlayer(const uint64_t xuid);
 
@@ -199,6 +199,10 @@ class XLiveAPI {
   std::vector<MarketplaceContentOfferInfo> GetOffers();
 
   void ResetTitleState();
+
+  std::string GetHostRedirect(const std::string& host);
+
+  void SetHostRedirect(const std::string& host, const std::string& target);
 
   std::unique_ptr<ServicesObjectJSON> GetServices();
 
@@ -337,6 +341,9 @@ class XLiveAPI {
   bool offers_cached_ = false;
 
   std::vector<MarketplaceContentOfferInfo> offers_ = {};
+
+  std::mutex host_redirects_mutex_;
+  std::map<std::string, std::string> host_redirects_ = {};
 
   uint64_t systemlink_id_ = 0;
 
