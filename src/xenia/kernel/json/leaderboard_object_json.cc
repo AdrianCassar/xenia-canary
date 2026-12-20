@@ -42,6 +42,12 @@ class ResultsAllocator {
     return address_ + static_cast<uint32_t>(offset);
   }
 
+  // Guest address the next allocation would be placed at.
+  uint32_t Current(size_t alignment = 8) const {
+    return address_ +
+           static_cast<uint32_t>(xe::round_up(offset_, alignment, false));
+  }
+
   // Number of elements of size that fit in the remaining space.
   size_t Available(size_t size, size_t alignment = 8) const {
     const size_t offset = xe::round_up(offset_, alignment, false);
@@ -398,7 +404,11 @@ bool LeaderboardObjectJSON::WriteResults(uint32_t results_address,
     std::vector<uint32_t> columns_ptrs(rows_count, 0);
 
     for (size_t row_index = 0; row_index < rows_count; row_index++) {
+      // The columns pointer is always set, even without any columns.
+      // 454D07D2 requests no columns but still reads the first column of each
+      // row.
       if (rows_columns[row_index].empty()) {
+        columns_ptrs[row_index] = allocator.Current();
         continue;
       }
 
@@ -406,6 +416,8 @@ bool LeaderboardObjectJSON::WriteResults(uint32_t results_address,
           sizeof(X_USER_STATS_COLUMN) * rows_columns[row_index].size());
 
       if (!columns_ptrs[row_index]) {
+        columns_ptrs[row_index] = allocator.Current();
+        rows_columns[row_index].clear();
         truncated = true;
       }
     }
@@ -434,12 +446,8 @@ bool LeaderboardObjectJSON::WriteResults(uint32_t results_address,
       }
 
       // 545107FC, 454108D4, 58410A57, 584108FF, 41560834 do not use columns.
-      // 58410A3B expects no columns to read i64Rating.
-      // Rows without stats have no columns.
-      if (!columns_ptrs[row_index]) {
-        continue;
-      }
-
+      // 58410A3B stores i64Rating after the last column, so the count must
+      // match the requested columns.
       const std::vector<const Column*>& row_columns = rows_columns[row_index];
 
       row.num_columns = static_cast<uint32_t>(row_columns.size());
