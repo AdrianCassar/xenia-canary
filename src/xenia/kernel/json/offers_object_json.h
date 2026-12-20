@@ -36,6 +36,7 @@ struct MarketplaceContentOfferInfo {
   std::u16string offer_name;
   std::u16string title_name;
   std::u16string sell_text;
+  std::u16string currency_price;
 };
 
 class OffersObjectJSON : public BaseObjectJSON {

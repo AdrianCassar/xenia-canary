@@ -109,6 +109,12 @@ bool OffersObjectJSON::Deserialize(const rapidjson::Value& obj) {
       offer.sell_text = xe::to_utf16(offer_data["sell_text"].GetString());
     }
 
+    if (offer_data.HasMember("currency_price") &&
+        offer_data["currency_price"].IsString()) {
+      offer.currency_price =
+          xe::to_utf16(offer_data["currency_price"].GetString());
+    }
+
     offers_.push_back(offer);
   }
 

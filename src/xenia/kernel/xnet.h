@@ -11,6 +11,7 @@
 #define XENIA_KERNEL_XNET_H_
 
 #include <algorithm>
+#include <cstddef>
 #include <cstring>
 #include <iterator>
 #include <random>
@@ -170,6 +171,7 @@ using namespace xe::literals;
 #define X_MARKETPLACE_MAX_OFFER_NAME_LENGTH                 100
 #define X_MARKETPLACE_MAX_TITLE_NAME_LENGTH                 100
 #define X_MARKETPLACE_MAX_SELL_TEXT_LENGTH                  1000
+#define X_MARKETPLACE_MAX_OFFER_PRICE_TEXT_LENGTH           50
     
 #define X_PROPERTY_TYPE_MASK                                0xF0000000
 #define X_PROPERTY_SCOPE_MASK                               0x00008000
@@ -761,6 +763,19 @@ struct X_MARKETPLACE_CONTENTOFFER_INFO {
   xe::be<uint32_t> points_price;
 };
 static_assert_size(X_MARKETPLACE_CONTENTOFFER_INFO, 0x68);
+
+// Newer layout returned by XMarketplaceCreateCurrencyOfferEnumerator*, the
+// points price field was repurposed from points to the currency price length.
+struct X_MARKETPLACE_CURRENCY_CONTENTOFFER_INFO {
+  X_MARKETPLACE_CONTENTOFFER_INFO info;  // info.points_price: price length
+  xe::be<uint32_t> currency_price_ptr;   // char16_t*
+  uint8_t padding[4];
+};
+static_assert(offsetof(X_MARKETPLACE_CURRENCY_CONTENTOFFER_INFO,
+                       info.points_price) == 0x64);
+static_assert(offsetof(X_MARKETPLACE_CURRENCY_CONTENTOFFER_INFO,
+                       currency_price_ptr) == 0x68);
+static_assert_size(X_MARKETPLACE_CURRENCY_CONTENTOFFER_INFO, 0x70);
 
 struct X_MARKETPLACE_ASSET {
   xe::be<uint32_t> asset_id;

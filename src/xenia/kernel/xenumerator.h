@@ -294,7 +294,7 @@ struct X_MARKETPLACE_OFFER_ENUM_PRIVATE {
   xe::be<uint32_t> language;
   xe::be<uint32_t> game_rating;
   xe::be<uint32_t> offer_type;
-  xe::be<uint32_t> unknown_18;
+  xe::be<uint32_t> enumerate_type;
   xe::be<uint32_t> membership_tier;
   xe::be<uint32_t> title_id;
   xe::be<uint32_t> content_categories;
@@ -325,7 +325,11 @@ class XMarketplaceOfferEnumerator : public XEnumerator {
                       uint32_t* written_count) override;
 
  private:
+  static constexpr uint32_t kCurrencyEnumerateType = 1;
+
+  const X_MARKETPLACE_OFFER_ENUM_PRIVATE* GetPrivate() const;
   bool Matches(const MarketplaceContentOfferInfo& item) const;
+  bool IsCurrencyEnumeration() const;
 
   std::vector<MarketplaceContentOfferInfo> items_;
   size_t current_item_ = 0;

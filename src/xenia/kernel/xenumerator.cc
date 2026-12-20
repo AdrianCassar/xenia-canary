@@ -91,15 +91,23 @@ uint32_t XStaticUntypedEnumerator::WriteItems(uint8_t* buffer_data,
   return X_ERROR_SUCCESS;
 }
 
-bool XMarketplaceOfferEnumerator::Matches(
-    const MarketplaceContentOfferInfo& item) const {
+const X_MARKETPLACE_OFFER_ENUM_PRIVATE*
+XMarketplaceOfferEnumerator::GetPrivate() const {
   if (extra_size() < sizeof(X_MARKETPLACE_OFFER_ENUM_PRIVATE)) {
-    return true;
+    return nullptr;
   }
 
-  const auto guest =
-      memory()->TranslateVirtual<const X_MARKETPLACE_OFFER_ENUM_PRIVATE*>(
-          guest_object() + sizeof(X_KENUMERATOR));
+  return memory()->TranslateVirtual<const X_MARKETPLACE_OFFER_ENUM_PRIVATE*>(
+      guest_object() + sizeof(X_KENUMERATOR));
+}
+
+bool XMarketplaceOfferEnumerator::Matches(
+    const MarketplaceContentOfferInfo& item) const {
+  const auto guest = GetPrivate();
+
+  if (!guest) {
+    return true;
+  }
 
   // Filter by the requested offer type mask, so match any offer sharing a bit
   // with it. This is likely the backend's responsibility?
@@ -112,6 +120,12 @@ bool XMarketplaceOfferEnumerator::Matches(
          (item.content_category & guest->content_categories);
 }
 
+bool XMarketplaceOfferEnumerator::IsCurrencyEnumeration() const {
+  const auto guest = GetPrivate();
+
+  return guest && guest->enumerate_type == kCurrencyEnumerateType;
+}
+
 uint32_t XMarketplaceOfferEnumerator::WriteItems(uint8_t* buffer_data,
                                                  uint32_t buffer_size,
                                                  uint32_t* written_count) {
@@ -119,10 +133,17 @@ uint32_t XMarketplaceOfferEnumerator::WriteItems(uint8_t* buffer_data,
     return X_ERROR_INSUFFICIENT_BUFFER;
   }
 
-  auto offers = reinterpret_cast<X_MARKETPLACE_CONTENTOFFER_INFO*>(buffer_data);
+  // XMarketplaceCreateCurrencyOfferEnumerator* returns the newer, larger
+  // layout which carries a currency price string.
+  const bool is_currency = IsCurrencyEnumeration();
+  const size_t offer_size =
+      is_currency ? sizeof(X_MARKETPLACE_CURRENCY_CONTENTOFFER_INFO)
+                  : sizeof(X_MARKETPLACE_CONTENTOFFER_INFO);
 
-  util::GuestStringWriter strings(
-      memory(), reinterpret_cast<char16_t*>(&offers[items_per_enumerate()]));
+  auto strings_buffer = reinterpret_cast<char16_t*>(
+      buffer_data + items_per_enumerate() * offer_size);
+
+  util::GuestStringWriter strings(memory(), strings_buffer);
 
   const auto write_string = [&strings](const std::u16string& value,
                                        size_t max_length, xe::be<uint32_t>& ptr,
@@ -143,8 +164,11 @@ uint32_t XMarketplaceOfferEnumerator::WriteItems(uint8_t* buffer_data,
       continue;
     }
 
-    X_MARKETPLACE_CONTENTOFFER_INFO& offer = offers[count++];
-    offer = {};
+    uint8_t* offer_data = buffer_data + (count * offer_size);
+    std::memset(offer_data, 0, offer_size);
+
+    auto& offer =
+        *reinterpret_cast<X_MARKETPLACE_CONTENTOFFER_INFO*>(offer_data);
 
     offer.offer_id = item.offer_id;
     offer.offer_type = item.offer_type;
@@ -158,7 +182,6 @@ uint32_t XMarketplaceOfferEnumerator::WriteItems(uint8_t* buffer_data,
     offer.install_size = item.install_size;
     offer.asset_id = item.asset_id;
     offer.purchase_quantity = item.purchase_quantity;
-    offer.points_price = item.points_price;
 
     write_string(item.offer_name, X_MARKETPLACE_MAX_OFFER_NAME_LENGTH,
                  offer.offer_name_ptr, offer.offer_name_length);
@@ -166,6 +189,20 @@ uint32_t XMarketplaceOfferEnumerator::WriteItems(uint8_t* buffer_data,
                  offer.title_name_ptr, offer.title_name_length);
     write_string(item.sell_text, X_MARKETPLACE_MAX_SELL_TEXT_LENGTH,
                  offer.sell_text_ptr, offer.sell_text_length);
+
+    if (is_currency) {
+      auto& currency_offer =
+          *reinterpret_cast<X_MARKETPLACE_CURRENCY_CONTENTOFFER_INFO*>(
+              offer_data);
+
+      write_string(
+          item.currency_price, X_MARKETPLACE_MAX_OFFER_PRICE_TEXT_LENGTH,
+          currency_offer.currency_price_ptr, currency_offer.info.points_price);
+    } else {
+      offer.points_price = item.points_price;
+    }
+
+    count++;
   }
 
   if (!count) {
