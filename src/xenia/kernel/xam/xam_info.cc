@@ -33,6 +33,7 @@
 #include "xenia/ui/windowed_app_context.h"
 #include "xenia/xbox.h"
 
+#include "third_party/crypto/TinySHA1.hpp"
 #include "third_party/fmt/include/fmt/format.h"
 #include "third_party/fmt/include/fmt/xchar.h"
 
@@ -1037,6 +1038,76 @@ dword_result_t XamUpdateGetCurrentSystemVersion_entry() {
   return kernel_state()->GetKernelVersion()->build.get();
 }
 DECLARE_XAM_EXPORT1(XamUpdateGetCurrentSystemVersion, kNone, kStub);
+
+X_HRESULT xeXamVerifyXSignerSignature(std::span<const uint8_t> data,
+                                      uint32_t& header_size) {
+  header_size = 0;
+
+  if (data.size() < sizeof(XSIGNER_HEADER)) {
+    return X_TRUST_E_NOSIGNATURE;
+  }
+
+  const auto header = reinterpret_cast<const XSIGNER_HEADER*>(data.data());
+
+  if (header->magic != kXSignerSignature) {
+    return X_TRUST_E_NOSIGNATURE;
+  }
+
+  const size_t content_size = data.size() - sizeof(XSIGNER_HEADER);
+
+  if (header->version < XSIGNER_MINIMUM_VERSION ||
+      header->header_size != sizeof(XSIGNER_HEADER) ||
+      header->content_size != content_size) {
+    return X_TRUST_E_SUBJECT_NOT_TRUSTED;
+  }
+
+  // TODO: Verify the RSA signature, only the content hash is checked.
+  uint8_t digest[sizeof(header->content_hash)];
+  sha1::SHA1 sha;
+  sha.processBytes(data.data() + sizeof(XSIGNER_HEADER), content_size);
+  sha.finalize(digest);
+
+  if (std::memcmp(digest, header->content_hash, sizeof(digest))) {
+    return X_TRUST_E_SUBJECT_NOT_TRUSTED;
+  }
+
+  header_size = static_cast<uint32_t>(sizeof(XSIGNER_HEADER));
+
+  return X_E_SUCCESS;
+}
+
+X_HRESULT_result_t XamVerifyXSignerSignature_entry(
+    lpvoid_t data_ptr, dword_t data_size, lpdword_t header_size_ptr,
+    dword_t flags, lpvoid_t hash_ptr, dword_t hash_size) {
+  if (!data_ptr || !header_size_ptr) {
+    return X_E_INVALIDARG;
+  }
+
+  *header_size_ptr = 0;
+
+  if (hash_ptr && hash_size != sizeof(XSIGNER_HEADER::content_hash)) {
+    return X_E_INVALIDARG;
+  }
+
+  const std::span<const uint8_t> data(data_ptr.as<const uint8_t*>(),
+                                      data_size.value());
+  uint32_t header_size = 0;
+  const X_HRESULT result = xeXamVerifyXSignerSignature(data, header_size);
+
+  if (XFAILED(result)) {
+    return result;
+  }
+
+  if (hash_ptr) {
+    const auto header = reinterpret_cast<const XSIGNER_HEADER*>(data.data());
+    std::memcpy(hash_ptr, header->content_hash, sizeof(header->content_hash));
+  }
+
+  *header_size_ptr = header_size;
+
+  return X_E_SUCCESS;
+}
+DECLARE_XAM_EXPORT1(XamVerifyXSignerSignature, kNone, kSketchy);
 
 }  // namespace xam
 }  // namespace kernel

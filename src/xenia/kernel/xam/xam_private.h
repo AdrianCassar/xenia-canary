@@ -10,14 +10,21 @@
 #ifndef XENIA_KERNEL_XAM_XAM_PRIVATE_H_
 #define XENIA_KERNEL_XAM_XAM_PRIVATE_H_
 
+#include <cstdint>
+#include <span>
+
 #include "xenia/cpu/export_resolver.h"
 #include "xenia/kernel/xam/xam_ordinals.h"
+#include "xenia/xbox.h"
 
 namespace xe {
 namespace kernel {
 namespace xam {
 
 xe::cpu::Export* RegisterExport_xam(xe::cpu::Export* export_entry);
+
+X_HRESULT xeXamVerifyXSignerSignature(std::span<const uint8_t> data,
+                                      uint32_t& header_size);
 
 // Registration functions, one per file.
 #define XE_MODULE_EXPORT_GROUP(m, n)                                  \

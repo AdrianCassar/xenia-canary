@@ -150,6 +150,25 @@ struct X_XAMACCOUNTINFO {
 };
 static_assert_size(X_XAMACCOUNTINFO, 0x17C);
 
+#define X_TRUST_E_SUBJECT_NOT_TRUSTED static_cast<X_HRESULT>(0x800B0004L)
+#define X_TRUST_E_NOSIGNATURE static_cast<X_HRESULT>(0x800B0100L)
+
+#define XSIGNER_MINIMUM_VERSION 1
+
+constexpr fourcc_t kXSignerSignature = make_fourcc("YTGR");
+
+struct XSIGNER_HEADER {
+  xe::be<fourcc_t> magic;
+  xe::le<uint32_t> version;
+  xe::le<uint32_t> header_size;
+  uint8_t unk_0C[8];
+  xe::le<uint32_t> content_size;
+  uint8_t unk_18[4];
+  uint8_t content_hash[20];
+  uint8_t signature[256];
+};
+static_assert_size(XSIGNER_HEADER, 0x130);
+
 #define X_USER_GET_SIGNIN_INFO_ONLINE_XUID_ONLY 0x00000001
 #define X_USER_GET_SIGNIN_INFO_OFFLINE_XUID_ONLY 0x00000002
 
