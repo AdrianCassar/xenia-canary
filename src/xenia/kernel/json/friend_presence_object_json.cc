@@ -7,6 +7,7 @@
  ******************************************************************************
  */
 
+#include <algorithm>
 #include <string>
 
 #include "xenia/base/string_util.h"
@@ -60,10 +61,6 @@ bool FriendPresenceObjectJSON::Deserialize(const rapidjson::Value& obj) {
     StateChangeTime(obj["stateChangeTime"].GetUint64());
   }
 
-  if (obj.HasMember("richPresenceStateSize")) {
-    // RichStatePresenceSize(obj["richPresenceStateSize"].GetUint());
-  }
-
   if (obj.HasMember("richPresence")) {
     RichPresence(xe::to_utf16(obj["richPresence"].GetString()));
   }
@@ -88,14 +85,15 @@ X_ONLINE_PRESENCE FriendPresenceObjectJSON::ToOnlineRichPresence() const {
   }
 
   presence.state_change_time = static_cast<X_FILETIME>(StateChangeTime());
-  presence.cchRichPresence = RichStatePresenceSize();
+  presence.cchRichPresence =
+      std::min<uint32_t>(RichStatePresenceSize(), X_MAX_RICHPRESENCE_SIZE);
 
   const std::u16string presence_string = RichPresence();
 
   char16_t* rich_presence_ptr =
       reinterpret_cast<char16_t*>(presence.wszRichPresence);
   xe::string_util::copy_and_swap_truncating(rich_presence_ptr, presence_string,
-                                            presence.cchRichPresence);
+                                            X_MAX_RICHPRESENCE_SIZE);
 
   return presence;
 }
@@ -116,14 +114,15 @@ X_ONLINE_FRIEND FriendPresenceObjectJSON::GetFriendPresence() const {
   }
 
   peer.ftUserTime = static_cast<X_FILETIME>(StateChangeTime());
-  peer.cchRichPresence = RichStatePresenceMaxTruncatedSize();
+  peer.cchRichPresence =
+      std::min<uint32_t>(RichStatePresenceSize(), X_MAX_RICHPRESENCE_SIZE);
 
-  const std::u16string presence_string = RichPresenceMaxTruncated();
+  const std::u16string presence_string = RichPresence();
 
   char16_t* rich_presence_ptr =
       reinterpret_cast<char16_t*>(peer.wszRichPresence);
   xe::string_util::copy_and_swap_truncating(rich_presence_ptr, presence_string,
-                                            peer.cchRichPresence);
+                                            X_MAX_RICHPRESENCE_SIZE);
 
   return peer;
 }

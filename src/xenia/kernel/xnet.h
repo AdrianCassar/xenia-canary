@@ -137,7 +137,6 @@ using namespace xe::literals;
 #define X_STORAGE_CONTENT_TYPE_BLOB                         1
 #define X_ONLINE_MAX_XSTRING_VERIFY_LOCALE                  512
 #define X_ONLINE_MAX_XSTRING_VERIFY_STRING_DATA             10
-#define X_MAX_RICHPRESENCE_SIZE_EXTRA                       100 // 4D5308AB uses rich presence string > 64
 #define X_ONLINE_MAX_XINVITE_DISPLAY_STRING                 255
 #define X_ONLINE_MAX_STATS_ESTIMATE_RATING_COUNT            101
 #define X_ONLINE_MAX_MUSTLIST                               250
