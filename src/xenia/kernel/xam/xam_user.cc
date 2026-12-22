@@ -2005,7 +2005,15 @@ dword_result_t XamUserLogonEx_entry(pointer_t<X_PROFILEENUMRESULT> profile_ptr,
 }
 DECLARE_XAM_EXPORT1(XamUserLogonEx, kUserProfiles, kSketchy);
 
-X_HRESULT_result_t XamUserValidateAvatarManifest_entry() {
+dword_result_t XamUserValidateAvatarManifest_entry(
+    dword_t user_index, lpvoid_t avatar_manifest_ptr,
+    pointer_t<XAM_OVERLAPPED> overlapped_ptr) {
+  if (overlapped_ptr) {
+    kernel_state()->CompleteOverlappedImmediate(overlapped_ptr,
+                                                X_ERROR_SUCCESS);
+    return X_ERROR_IO_PENDING;
+  }
+
   return X_ERROR_SUCCESS;
 }
 DECLARE_XAM_EXPORT1(XamUserValidateAvatarManifest, kUserProfiles, kStub);
