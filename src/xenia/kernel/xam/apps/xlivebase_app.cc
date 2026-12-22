@@ -2907,19 +2907,13 @@ X_HRESULT XLiveBaseApp::XOnlineCallWebService(uint32_t buffer_ptr) {
   XLIVEBASE_WEBSERVICETASK_CALL* data =
       memory_->TranslateVirtual<XLIVEBASE_WEBSERVICETASK_CALL*>(buffer_ptr);
 
-  std::string uri = memory_->TranslateVirtual<char*>(data->uri);
-  std::string verb = memory_->TranslateVirtual<char*>(data->verb);
-  std::string request_filter =
-      memory_->TranslateVirtual<char*>(data->request_filter_ptr);
-  std::string response_filter =
-      memory_->TranslateVirtual<char*>(data->response_filter_ptr);
-  std::string sts_relying_party_id =
-      memory_->TranslateVirtual<char*>(data->sts_relying_party_id_ptr);
+  if (data->http_status_code_ptr) {
+    xe::be<uint32_t>* http_status_code =
+        memory_->TranslateVirtual<xe::be<uint32_t>*>(
+            data->http_status_code_ptr);
 
-  xe::be<uint32_t>* http_status_code =
-      memory_->TranslateVirtual<xe::be<uint32_t>*>(data->http_status_code_ptr);
-
-  *http_status_code = HTTP_STATUS_CODE::HTTP_OK;
+    *http_status_code = HTTP_STATUS_CODE::HTTP_OK;
+  }
 
   return X_E_SUCCESS;
 }
@@ -2934,17 +2928,15 @@ X_HRESULT XLiveBaseApp::XOnlineGetWebServiceTaskBufferSize(
       memory_->TranslateVirtual<XLIVEBASE_WEBSERVICETASK_GETBUFFERSIZE*>(
           buffer_ptr);
 
-  std::string uri = memory_->TranslateVirtual<char*>(get_buffer_size->uri_ptr);
-  std::string request_filter =
-      memory_->TranslateVirtual<char*>(get_buffer_size->request_filter_ptr);
-  std::string response_filter =
-      memory_->TranslateVirtual<char*>(get_buffer_size->response_filter_ptr);
+  if (!get_buffer_size->task_buffer_size_ptr) {
+    return X_E_INVALIDARG;
+  }
 
-  xe::be<uint32_t>* task_biffer_size =
+  xe::be<uint32_t>* task_buffer_size =
       memory_->TranslateVirtual<xe::be<uint32_t>*>(
           get_buffer_size->task_buffer_size_ptr);
 
-  *task_biffer_size = 0;
+  *task_buffer_size = X_WEBSERVICETASK_MIN_BUFFER_SIZE;
 
   return X_E_SUCCESS;
 }

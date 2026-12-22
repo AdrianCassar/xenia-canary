@@ -140,6 +140,7 @@ using namespace xe::literals;
 #define X_ONLINE_MAX_XINVITE_DISPLAY_STRING                 255
 #define X_ONLINE_MAX_STATS_ESTIMATE_RATING_COUNT            101
 #define X_ONLINE_MAX_MUSTLIST                               250
+#define X_WEBSERVICETASK_MIN_BUFFER_SIZE                    7016
 
 #define X_PARTY_MAX_USERS                                   32
 #define X_PARTY_USER_ISLOCAL                                0x00000001
