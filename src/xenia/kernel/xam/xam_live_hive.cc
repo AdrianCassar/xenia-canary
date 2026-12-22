@@ -10,10 +10,9 @@
 #include "xenia/kernel/xam/xam_live_hive.h"
 
 #include <string>
-#include <unordered_map>
 #include <utility>
 
-#include "xenia/base/utf8.h"
+#include "xenia/base/string.h"
 
 namespace xe {
 namespace kernel {
@@ -358,23 +357,15 @@ constexpr std::pair<std::string_view, std::string_view> kLiveHive[] = {
 }  // namespace
 
 std::optional<std::string_view> GetLiveHiveValue(std::string_view name) {
-  static const auto hive = []() {
-    std::unordered_map<std::string, std::string_view> entries;
+  const std::string key(name);
 
-    for (const auto& [key, value] : kLiveHive) {
-      entries.emplace(xe::utf8::lower_ascii(key), value);
+  for (const auto& [entry_key, value] : kLiveHive) {
+    if (xe_strcasecmp(std::string(entry_key).c_str(), key.c_str()) == 0) {
+      return value;
     }
-
-    return entries;
-  }();
-
-  const auto entry = hive.find(xe::utf8::lower_ascii(name));
-
-  if (entry == hive.end()) {
-    return std::nullopt;
   }
 
-  return entry->second;
+  return std::nullopt;
 }
 
 }  // namespace xam

@@ -16,6 +16,7 @@
 
 #include <xenia/kernel/util/xex2_info.h>
 #include "xenia/base/logging.h"
+#include "xenia/base/string.h"
 #include "xenia/emulator.h"
 #include "xenia/kernel/XLiveAPI.h"
 #include "xenia/kernel/user_module.h"
@@ -3001,9 +3002,10 @@ std::optional<std::smatch> XLiveBaseApp::ParseGuestServerPath(
       pattern = std::regex(R"(^//xestats/u:(.{16})/(.{8})/(.*)$)");
     } break;
     case X_STORAGE_FACILITY::FACILITY_PER_TITLE: {
-      std::string prefix = "//title/t:";
+      const std::string prefix = "//title/t:";
 
-      if (xe::utf8::equal_case(server_path.substr(0, prefix.size()), prefix)) {
+      if (xe_strncasecmp(server_path.c_str(), prefix.c_str(), prefix.size()) ==
+          0) {
         // //title/t:ffffffff/File.bin
         // Blades uses a different path so use different pattern.
         pattern = std::regex(R"(^//title/t:(.{8})/(.*)$)");
