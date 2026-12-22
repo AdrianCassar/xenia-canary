@@ -612,12 +612,13 @@ X_HRESULT XLiveBaseApp::XPresenceCreateEnumerator(uint32_t buffer_ptr,
     const auto friends_manager = kernel_state_->friends_manager();
     const auto presence_manager = kernel_state_->presence_manager();
 
+    auto item = e->AppendItem();
+
     if (friends_manager->IsFriend(user_xuid, peer_xuid)) {
       const auto presence =
           friends_manager->GetFriendPresence(user_xuid, peer_xuid);
 
       if (presence.has_value()) {
-        auto item = e->AppendItem();
         *item = presence.value();
       }
     } else if (presence_manager->IsSubscribed(user_xuid, peer_xuid)) {
@@ -625,10 +626,12 @@ X_HRESULT XLiveBaseApp::XPresenceCreateEnumerator(uint32_t buffer_ptr,
           presence_manager->GetSubscription(user_xuid, peer_xuid);
 
       if (subscription.has_value()) {
-        auto item = e->AppendItem();
         *item = subscription.value();
       }
     }
+
+    // Peers without presence are returned with only their XUID.
+    item->xuid = peer_xuid;
   }
 
   const uint32_t presence_buffer_size =
