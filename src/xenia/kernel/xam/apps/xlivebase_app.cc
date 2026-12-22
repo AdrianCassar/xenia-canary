@@ -2896,6 +2896,15 @@ X_HRESULT XLiveBaseApp::XPresenceGetState(uint32_t buffer_ptr,
   *state_flags_ptr = 0;
   *session_id_ptr = {};
 
+  const auto user_profile =
+      kernel_state_->xam_state()->GetUserProfileLive(xuid);
+
+  if (!user_profile || !user_profile->IsSignedInToLive()) {
+    return X_E_INVALIDARG;
+  }
+
+  *state_flags_ptr = X_ONLINE_FRIENDSTATE_FLAG_ONLINE;
+
   return X_E_SUCCESS;
 }
 
