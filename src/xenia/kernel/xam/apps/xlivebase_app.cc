@@ -7,6 +7,7 @@
  ******************************************************************************
  */
 
+#include <limits>
 #include <ranges>
 #include <span>
 
@@ -2436,6 +2437,8 @@ X_HRESULT XLiveBaseApp::XGetBannerList(uint32_t buffer_ptr) {
   GET_BANNER_LIST_RESPONSE* banner_list_results_ptr =
       unmarshaller.Results<GET_BANNER_LIST_RESPONSE>();
 
+  // Blades requests the list again once it has expired.
+  banner_list_results_ptr->expires = std::numeric_limits<int64_t>::max();
   banner_list_results_ptr->banner_count_total = 5;
   banner_list_results_ptr->banner_count = 0;
   banner_list_results_ptr->banner_list = 0;
@@ -2467,9 +2470,9 @@ X_HRESULT XLiveBaseApp::XGetBannerListHot(uint32_t buffer_ptr) {
   GET_BANNER_LIST_RESPONSE* banner_list_results_ptr =
       unmarshaller.Results<GET_BANNER_LIST_RESPONSE>();
 
-  banner_list_results_ptr->banner_count_total = 5;
-  banner_list_results_ptr->banner_count = 0xFFFF;
-  banner_list_results_ptr->banner_list = 0xFF;
+  banner_list_results_ptr->banner_count_total = 0;
+  banner_list_results_ptr->banner_count = 0;
+  banner_list_results_ptr->banner_list = 0;
 
   return X_E_SUCCESS;
 }
