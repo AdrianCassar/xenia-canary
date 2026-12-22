@@ -2815,12 +2815,16 @@ X_HRESULT XLiveBaseApp::XUserValidateAvatarManifest(uint32_t buffer_ptr) {
     return deserialize_result;
   }
 
-  X_VALIDATE_AVATAR_MANIFEST_RESULT* valiate_avatar_manifest =
+  X_VALIDATE_AVATAR_MANIFEST_RESULT* validate_avatar_manifest =
       unmarshaller.Results<X_VALIDATE_AVATAR_MANIFEST_RESULT>();
+
+  if (!validate_avatar_manifest) {
+    return X_E_INVALIDARG;
+  }
 
   unmarshaller.ZeroResults();
 
-  valiate_avatar_manifest->ValidationResult = true;
+  validate_avatar_manifest->ValidationResult = true;
 
   return X_E_SUCCESS;
 }
