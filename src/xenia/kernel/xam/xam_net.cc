@@ -1359,15 +1359,15 @@ dword_result_t NetDll_XNetQosLookup_entry(
       }
 
       if (chunk.http_code == HTTP_STATUS_CODE::HTTP_OK) {
-        if (chunk.response && chunk.size) {
-          const uint16_t size = static_cast<uint16_t>(chunk.size);
+        if (!chunk.response.empty()) {
+          const uint16_t size = static_cast<uint16_t>(chunk.response.size());
           const uint32_t data_ptr = kernel_memory()->SystemHeapAlloc(size);
 
           if (data_ptr) {
             uint8_t* data =
                 kernel_memory()->TranslateVirtual<uint8_t*>(data_ptr);
 
-            std::memcpy(data, chunk.response, size);
+            std::memcpy(data, chunk.response.data(), size);
 
             qos_info.data_ptr = data_ptr;
             qos_info.data_len = size;

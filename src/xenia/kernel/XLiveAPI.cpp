@@ -830,11 +830,13 @@ sockaddr_in XLiveAPI::Getwhoami(const std::string& endpoint) {
 
   XELOGI("Requesting Public IP");
 
-  const char* address_str = doc["address"].GetString();
-
-  if (address_str) {
-    addr = ip_to_sockaddr(address_str);
+  if (!doc.IsObject() || !doc.HasMember("address") ||
+      !doc["address"].IsString()) {
+    XELOGE("{}: Unexpected response", __func__);
+    return addr;
   }
+
+  addr = ip_to_sockaddr(doc["address"].GetString());
 
   return addr;
 }
@@ -852,6 +854,11 @@ void XLiveAPI::DownloadPortMappings() {
 
   Document doc;
   doc.Parse(response->RawResponse().response);
+
+  if (!doc.IsObject()) {
+    XELOGE("{}: Unexpected response", __func__);
+    return;
+  }
 
   const auto upnp = kernel_state()->emulator()->GetUPnP();
 
@@ -994,7 +1001,7 @@ const std::map<uint64_t, std::string> XLiveAPI::DeleteMyProfiles() {
 
   std::unique_ptr<HTTPResponseObjectJSON> response = Get(endpoint);
 
-  if (!response->RawResponse().response) {
+  if (response->RawResponse().response.empty()) {
     return {};
   }
 
@@ -1143,6 +1150,11 @@ std::vector<std::unique_ptr<SessionObjectJSON>> XLiveAPI::GetTitleSessions(
 
   doc.Swap(doc.Parse(response->RawResponse().response));
 
+  if (!doc.IsArray()) {
+    XELOGE("{}: Unexpected response", __func__);
+    return sessions;
+  }
+
   const Value& sessionsJsonArray = doc.GetArray();
 
   for (Value::ConstValueIterator object_ptr = sessionsJsonArray.Begin();
@@ -1250,6 +1262,11 @@ const std::vector<std::unique_ptr<SessionObjectJSON>> XLiveAPI::SessionSearch(
   }
 
   doc.Swap(doc.Parse(response->RawResponse().response));
+
+  if (!doc.IsArray()) {
+    XELOGE("{}: Unexpected response", __func__);
+    return sessions;
+  }
 
   const Value& sessionsJsonArray = doc.GetArray();
 
@@ -1423,9 +1440,7 @@ std::unique_ptr<LeaderboardObjectJSON> XLiveAPI::PostLeaderboardsRequest(
     return leaderboards;
   }
 
-  if (response->RawResponse().response) {
-    leaderboards->Deserialize(response->RawResponse().response);
-  }
+  leaderboards->Deserialize(response->RawResponse().response);
 
   return leaderboards;
 }
@@ -1488,10 +1503,6 @@ std::vector<uint32_t> XLiveAPI::EstimateRanks(
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("{} error message: {}", __func__, response->Message());
 
-    return ranks;
-  }
-
-  if (!response->RawResponse().response) {
     return ranks;
   }
 
@@ -1839,11 +1850,16 @@ std::vector<X_TITLE_SERVER> XLiveAPI::GetServers() {
     return xlsp_servers_;
   }
 
-  xlsp_servers_cached_ = true;
-  xlsp_servers_.clear();
-
   Document doc;
   doc.Parse(response->RawResponse().response);
+
+  if (!doc.IsArray()) {
+    XELOGE("{}: Unexpected response", __func__);
+    return xlsp_servers_;
+  }
+
+  xlsp_servers_cached_ = true;
+  xlsp_servers_.clear();
 
   for (const auto& server_data : doc.GetArray()) {
     X_TITLE_SERVER server{};
@@ -2115,7 +2131,7 @@ X_STORAGE_BUILD_SERVER_PATH_RESULT XLiveAPI::XStorageBuildServerPath(
     return result;
   }
 
-  if (response->RawResponse().response) {
+  if (!response->RawResponse().response.empty()) {
     result = static_cast<X_STORAGE_BUILD_SERVER_PATH_RESULT>(
         xe::string_util::from_string<int32_t>(response->RawResponse().response,
                                               false));
@@ -2167,13 +2183,9 @@ std::vector<uint8_t> XLiveAPI::XStorageDownload(std::string server_path) {
     return buffer;
   }
 
-  if (response->RawResponse().response) {
-    const uint32_t size = static_cast<uint32_t>(response->RawResponse().size);
-    const uint8_t* downloaded_data =
-        reinterpret_cast<const uint8_t*>(response->RawResponse().response);
+  const std::string& downloaded_data = response->RawResponse().response;
 
-    buffer = std::vector<uint8_t>(downloaded_data, downloaded_data + size);
-  }
+  buffer.assign(downloaded_data.begin(), downloaded_data.end());
 
   return buffer;
 }
@@ -2198,7 +2210,7 @@ X_STORAGE_UPLOAD_RESULT XLiveAPI::XStorageUpload(std::string server_path,
     return result;
   }
 
-  if (response->RawResponse().response) {
+  if (!response->RawResponse().response.empty()) {
     result = static_cast<X_STORAGE_UPLOAD_RESULT>(
         xe::string_util::from_string<int32_t>(response->RawResponse().response,
                                               false));
@@ -2563,13 +2575,11 @@ std::map<uint32_t, std::vector<uint8_t>> XLiveAPI::GetMultiGameInfo(
   for (uint32_t i = 0; const auto& [title_id, image] : images_data) {
     const auto& game_info = games_info[i];
 
-    if (game_info.RawResponse().response) {
-      const uint32_t size = static_cast<uint32_t>(game_info.RawResponse().size);
-      const uint8_t* downloaded_data =
-          reinterpret_cast<const uint8_t*>(game_info.RawResponse().response);
+    const std::string& downloaded_data = game_info.RawResponse().response;
 
+    if (!downloaded_data.empty()) {
       images[title_id] =
-          std::vector<uint8_t>(downloaded_data, downloaded_data + size);
+          std::vector<uint8_t>(downloaded_data.begin(), downloaded_data.end());
     }
 
     i++;
@@ -2597,18 +2607,16 @@ std::map<uint32_t, std::vector<uint8_t>> XLiveAPI::GetMultiGamerpics(
   for (uint32_t i = 0; const auto& url : urls) {
     const auto& gamerpic = gamerpics_data[i];
 
-    if (gamerpic.RawResponse().response) {
-      const uint32_t size = static_cast<uint32_t>(gamerpic.RawResponse().size);
-      const uint8_t* downloaded_data =
-          reinterpret_cast<const uint8_t*>(gamerpic.RawResponse().response);
+    const std::string& downloaded_data = gamerpic.RawResponse().response;
 
+    if (!downloaded_data.empty()) {
       std::string gamerpic_id_str = std::filesystem::path(url).stem().string();
 
       uint32_t tile_id =
           string_util::from_string<uint32_t>(gamerpic_id_str, true);
 
       gamerpics[tile_id] =
-          std::vector<uint8_t>(downloaded_data, downloaded_data + size);
+          std::vector<uint8_t>(downloaded_data.begin(), downloaded_data.end());
     }
 
     i++;
@@ -2808,7 +2816,7 @@ XLiveAPI::GetFriendsGamerpicsAsync(uint64_t xuid,
 std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::PraseResponse(
     response_data chunk) {
   std::unique_ptr<HTTPResponseObjectJSON> response =
-      std::make_unique<HTTPResponseObjectJSON>(chunk);
+      std::make_unique<HTTPResponseObjectJSON>(std::move(chunk));
 
   const std::string defaultMessage = "{ \"message\": \"N/A\" }";
 
@@ -2821,15 +2829,17 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::PraseResponse(
      QoS binary data
   */
 
-  // Replace null response with default response
-  const std::string responseData =
-      chunk.response ? chunk.response : defaultMessage;
+  const response_data& raw_response = response->RawResponse();
+
+  // Replace empty response with default response
+  const std::string& responseData =
+      raw_response.response.empty() ? defaultMessage : raw_response.response;
 
   bool validJSON = response->Deserialize(responseData);
 
   // Always set status code in case validation fails
   if (!response->StatusCode()) {
-    response->StatusCode(chunk.http_code);
+    response->StatusCode(raw_response.http_code);
   }
 
   return response;

@@ -7,14 +7,17 @@
  ******************************************************************************
  */
 
+#include <utility>
+
 #include "xenia/kernel/json/http_response_object_json.h"
 
 namespace xe {
 namespace kernel {
 HTTPResponseObjectJSON::HTTPResponseObjectJSON(response_data chunk)
-    : message_(""), error_(""), status_code_(0) {
-  raw_response_ = chunk;
-}
+    : message_(""),
+      error_(""),
+      status_code_(0),
+      raw_response_(std::move(chunk)) {}
 
 HTTPResponseObjectJSON::~HTTPResponseObjectJSON() = default;
 

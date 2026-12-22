@@ -33,9 +33,8 @@ constexpr uint32_t LOOPBACK = 0x7F000001;
 constexpr uint8_t kCoronaOUI[3] = {0x7C, 0x1E, 0x52};
 
 struct response_data {
-  char* response;
-  size_t size;
-  uint64_t http_code;
+  std::string response;
+  uint64_t http_code = 0;
 };
 
 class MacAddress {
