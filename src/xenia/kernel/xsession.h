@@ -10,6 +10,10 @@
 #ifndef XENIA_KERNEL_XSESSION_H_
 #define XENIA_KERNEL_XSESSION_H_
 
+#include <optional>
+#include <span>
+#include <vector>
+
 #include "xenia/base/byte_order.h"
 #include "xenia/kernel/json/session_object_json.h"
 #include "xenia/kernel/util/xlast.h"
@@ -142,6 +146,7 @@ class XSession : public XObject {
   static X_RESULT GetSessionByIDs(KernelState* kernel_state,
                                   XNKID* session_ids_ptr,
                                   uint32_t num_session_ids,
+                                  std::optional<uint32_t> proc_index,
                                   uint32_t search_results_ptr,
                                   uint32_t results_buffer_size);
 
@@ -263,6 +268,10 @@ class XSession : public XObject {
 
   static void FillSessionSearchResult(const SessionObjectJSON session_info,
                                       XSESSION_SEARCHRESULT* result);
+
+  static bool WriteSearchResultProperties(
+      KernelState* kernel_state, const std::vector<xam::Property>& properties,
+      std::span<uint8_t>* free_space, XSESSION_SEARCHRESULT* result);
 
   void NotifySessionCreationWarning(uint32_t user_index) const;
 

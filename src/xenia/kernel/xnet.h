@@ -1639,11 +1639,6 @@ struct XGI_SESSION_INVITE {
 };
 static_assert_size(XGI_SESSION_INVITE, 0x8);
 
-struct SEARCH_RESULTS {
-  XSESSION_SEARCHRESULT_HEADER header;
-  XSESSION_SEARCHRESULT* results_ptr;
-};
-
 #pragma endregion
 
 constexpr uint8_t XNKID_MASK = 0xF0;

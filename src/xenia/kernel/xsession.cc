@@ -11,6 +11,7 @@
 #include <ranges>
 
 #include "xenia/base/logging.h"
+#include "xenia/base/math.h"
 #include "xenia/emulator.h"
 #include "xenia/kernel/XLiveAPI.h"
 #include "xenia/kernel/xsession.h"
@@ -708,6 +709,18 @@ X_RESULT XSession::ModifySession(XGI_SESSION_MODIFY* data) {
   return result;
 }
 
+// Members are stored in the details buffer after the local details.
+// Members that don't fit are left out, ActualMemberCount still counts them.
+// Example with 2 members:
+//
+//        +----------------------------------+
+// 0x00   | XSESSION_LOCAL_DETAILS           |
+//        |   SessionMembers_ptr             |----+
+//        +----------------------------------+    |
+// 0x80   | XSESSION_MEMBER 0                <----+
+//        +----------------------------------+
+// 0x90   | XSESSION_MEMBER 1                |
+//        +----------------------------------+
 X_RESULT XSession::GetSessionDetails(XGI_SESSION_DETAILS* data) {
   // 4E4D085C checks ReturnedMemberCount when creating a session
 
@@ -832,48 +845,79 @@ X_RESULT XSession::MigrateHost(XGI_SESSION_MIGRATE* data) {
   return X_ERROR_SUCCESS;
 }
 
+// Registrants and their XUIDs are stored in the results buffer.
+// Example with 2 machines, the first with 2 users and the second with 1:
+//
+//        +----------------------------------+
+// 0x00   | XSESSION_REGISTRATION_RESULTS    |
+//        |   registrants_ptr                |----+
+//        +----------------------------------+    |
+// 0x08   | XSESSION_REGISTRANT 0            <----+
+//        |   users_ptr                      |--------------+
+//        +----------------------------------+              |
+// 0x20   | XSESSION_REGISTRANT 1            |              |
+//        |   users_ptr                      |---------+    |
+//        +----------------------------------+         |    |
+// 0x38   | XUID, XUID                       <---------|----+
+//        +----------------------------------+         |
+// 0x48   | XUID                             <---------+
+//        +----------------------------------+
 X_RESULT XSession::RegisterArbitration(XGI_SESSION_ARBITRATION* data) {
   if (local_details_.eState.get() != XSESSION_STATE::LOBBY &&
       local_details_.eState.get() != XSESSION_STATE::REGISTRATION) {
     return X_ONLINE_E_SESSION_WRONG_STATE;
   }
 
-  XSESSION_REGISTRATION_RESULTS* results_ptr =
-      kernel_state_->memory()->TranslateVirtual<XSESSION_REGISTRATION_RESULTS*>(
-          data->results_ptr);
-
   const auto result =
       kernel_state()->GetXboxLiveAPI()->XSessionArbitration(session_id_);
 
-  const uint32_t registrants_ptr =
-      kernel_state_->memory()->SystemHeapAlloc(static_cast<uint32_t>(
-          sizeof(XSESSION_REGISTRANT) * result->Machines().size()));
+  const auto& machines = result->Machines();
+  const uint32_t machines_count = static_cast<uint32_t>(machines.size());
 
-  results_ptr->registrants_count =
-      static_cast<uint32_t>(result->Machines().size());
-  results_ptr->registrants_ptr = registrants_ptr;
+  size_t required_size = sizeof(XSESSION_REGISTRATION_RESULTS) +
+                         machines_count * sizeof(XSESSION_REGISTRANT);
+
+  uint32_t users_ptr = data->results_ptr + static_cast<uint32_t>(required_size);
+
+  for (const auto& machine : machines) {
+    required_size += machine.xuids.size() * sizeof(uint64_t);
+  }
+
+  if (required_size > data->results_buffer_size) {
+    XELOGW("{}: Results buffer of {} bytes is too small, {} required", __func__,
+           data->results_buffer_size.get(), required_size);
+    return X_ONLINE_E_SESSION_INSUFFICIENT_BUFFER;
+  }
+
+  XSESSION_REGISTRATION_RESULTS* results =
+      kernel_state_->memory()->TranslateVirtual<XSESSION_REGISTRATION_RESULTS*>(
+          data->results_ptr);
+
+  results->registrants_count = machines_count;
+  results->registrants_ptr =
+      data->results_ptr +
+      static_cast<uint32_t>(sizeof(XSESSION_REGISTRATION_RESULTS));
 
   XSESSION_REGISTRANT* registrants =
-      kernel_state_->memory()->TranslateVirtual<XSESSION_REGISTRANT*>(
-          registrants_ptr);
+      reinterpret_cast<XSESSION_REGISTRANT*>(results + 1);
 
-  for (uint32_t i = 0; i < result->Machines().size(); i++) {
+  for (uint32_t i = 0; i < machines_count; i++) {
+    const auto& xuids = machines[i].xuids;
+    const uint32_t users_count = static_cast<uint32_t>(xuids.size());
+
+    registrants[i].machine_id = machines[i].machine_id;
     registrants[i].trustworthiness = 1;
-
-    registrants[i].machine_id = result->Machines()[i].machine_id;
-    registrants[i].num_users = result->Machines()[i].player_count;
-
-    const uint32_t users_ptr = kernel_state_->memory()->SystemHeapAlloc(
-        sizeof(uint64_t) * registrants[i].num_users);
+    registrants[i].num_users = users_count;
+    registrants[i].users_ptr = users_ptr;
 
     uint64_t* users_xuid_ptr =
         kernel_state_->memory()->TranslateVirtual<uint64_t*>(users_ptr);
 
-    for (uint32_t j = 0; j < registrants[i].num_users; j++) {
-      users_xuid_ptr[j] = result->Machines()[i].xuids[j];
+    for (uint32_t j = 0; j < users_count; j++) {
+      users_xuid_ptr[j] = xuids[j];
     }
 
-    registrants[i].users_ptr = users_ptr;
+    users_ptr += static_cast<uint32_t>(users_count * sizeof(uint64_t));
   }
 
   Uint64toXNKID(session_id_, &local_details_.xnkidArbitration);
@@ -1199,91 +1243,16 @@ X_RESULT XSession::GetSessions(KernelState* kernel_state,
   const uint32_t session_count = std::min<int32_t>(
       search_data->num_results, static_cast<uint32_t>(sessions.size()));
 
-  const uint32_t session_ids =
-      kernel_state->memory()->SystemHeapAlloc(session_count * sizeof(XNKID));
-
-  XNKID* session_ids_ptr =
-      kernel_state->memory()->TranslateVirtual<XNKID*>(session_ids);
+  std::vector<XNKID> session_ids(session_count);
 
   for (uint32_t i = 0; i < session_count; i++) {
-    XNKID id = {};
-    Uint64toXNKID(sessions.at(i)->SessionID_UInt(), &id);
-
-    session_ids_ptr[i] = id;
+    Uint64toXNKID(sessions.at(i)->SessionID_UInt(), &session_ids[i]);
   }
 
-  GetSessionByIDs(kernel_state, session_ids_ptr, session_count,
-                  search_data->search_results_ptr,
-                  search_data->results_buffer_size);
-
-  SEARCH_RESULTS* search_results_ptr =
-      kernel_state->memory()->TranslateVirtual<SEARCH_RESULTS*>(
-          search_data->search_results_ptr);
-
-  for (uint32_t i = 0; i < session_count; i++) {
-    std::vector<xam::Property> returned_contexts;
-    std::vector<xam::Property> returned_properties;
-
-    const auto returns = kernel_state->GetXboxLiveAPI()->SessionPropertiesGet(
-        sessions.at(i)->SessionID_UInt(), search_data->proc_index);
-
-    for (const auto& property : returns) {
-      if (property.IsContext()) {
-        returned_contexts.push_back(property);
-      } else {
-        returned_properties.push_back(property);
-      }
-    }
-
-    XSESSION_SEARCHRESULT& search_results = search_results_ptr->results_ptr[i];
-
-    // Contexts
-
-    search_results.contexts_count =
-        static_cast<uint32_t>(returned_contexts.size());
-
-    const uint32_t context_ptr = kernel_state->memory()->SystemHeapAlloc(
-        sizeof(xam::XUSER_CONTEXT) * search_results.contexts_count);
-
-    xam::XUSER_CONTEXT* contexts =
-        kernel_state->memory()->TranslateVirtual<xam::XUSER_CONTEXT*>(
-            context_ptr);
-
-    for (uint32_t i = 0; const auto& context : returned_contexts) {
-      contexts[i].context_id = context.GetPropertyId().value;
-      contexts[i].value = context.get_data()->data.u32;
-      i++;
-    }
-
-    search_results.contexts_ptr = context_ptr;
-
-    // Properties
-
-    search_results.properties_count =
-        static_cast<uint32_t>(returned_properties.size());
-
-    const uint32_t properties_ptr = kernel_state->memory()->SystemHeapAlloc(
-        sizeof(xam::XUSER_PROPERTY) * search_results.properties_count);
-
-    xam::XUSER_PROPERTY* properties =
-        kernel_state->memory()->TranslateVirtual<xam::XUSER_PROPERTY*>(
-            properties_ptr);
-
-    for (uint32_t i = 0; const auto& property : returned_properties) {
-      if (property.requires_additional_data()) {
-        properties[i].data.data.unicode.ptr =
-            kernel_state->memory()->SystemHeapAlloc(
-                static_cast<uint32_t>(property.get_data()->data.unicode.size));
-      }
-
-      property.WriteToGuest(&properties[i]);
-      i++;
-    }
-
-    search_results.properties_ptr = properties_ptr;
-  }
-
-  return X_ERROR_SUCCESS;
+  return GetSessionByIDs(kernel_state, session_ids.data(), session_count,
+                         search_data->proc_index.get(),
+                         search_data->search_results_ptr,
+                         search_data->results_buffer_size);
 }
 
 X_RESULT XSession::GetWeightedSessions(
@@ -1320,11 +1289,9 @@ X_RESULT XSession::GetSessionByID(KernelState* kernel_state,
 
   const uint32_t session_count = 1;
 
-  GetSessionByIDs(kernel_state, &search_data->session_id, session_count,
-                  search_data->search_results_ptr,
-                  search_data->results_buffer_size);
-
-  return X_ERROR_SUCCESS;
+  return GetSessionByIDs(kernel_state, &search_data->session_id, session_count,
+                         std::nullopt, search_data->search_results_ptr,
+                         search_data->results_buffer_size);
 }
 
 X_RESULT XSession::GetSessionByIDs(KernelState* kernel_state,
@@ -1342,54 +1309,194 @@ X_RESULT XSession::GetSessionByIDs(KernelState* kernel_state,
   XNKID* session_ids_ptr = kernel_state->memory()->TranslateVirtual<XNKID*>(
       search_data->session_ids_ptr);
 
-  GetSessionByIDs(kernel_state, session_ids_ptr, search_data->num_session_ids,
-                  search_data->search_results_ptr,
-                  search_data->results_buffer_size);
-
-  return X_ERROR_SUCCESS;
+  return GetSessionByIDs(
+      kernel_state, session_ids_ptr, search_data->num_session_ids, std::nullopt,
+      search_data->search_results_ptr, search_data->results_buffer_size);
 }
 
+// Results, contexts, properties and string data are stored in the results
+// buffer.
+// Example with 2 sessions, the first with a string property:
+//
+//        +----------------------------------+
+// 0x000  | XSESSION_SEARCHRESULT_HEADER     |
+//        |   search_results_ptr             |----+
+//        +----------------------------------+    |
+// 0x008  | XSESSION_SEARCHRESULT 0          <----+
+//        |   properties_ptr                 |---------+
+//        |   contexts_ptr                   |----+    |
+//        +----------------------------------+    |    |
+// 0x064  | XSESSION_SEARCHRESULT 1          |    |    |
+//        |   properties_ptr                 |----|----|---------+
+//        |   contexts_ptr                   |----|----|----+    |
+//        +----------------------------------+    |    |    |    |
+// 0x0C0  | XUSER_CONTEXT * 2                <----+    |    |    |
+//        +----------------------------------+         |    |    |
+// 0x0D0  | XUSER_PROPERTY 0 (integer)       <---------+    |    |
+//        +----------------------------------+              |    |
+// 0x0E8  | XUSER_PROPERTY 1 (string)        |              |    |
+//        |   unicode.ptr                    |----+         |    |
+//        +----------------------------------+    |         |    |
+// 0x100  | String data (14 bytes)           <----+         |    |
+// 0x10E  | Padding to 4 bytes               |              |    |
+//        +----------------------------------+              |    |
+// 0x110  | XUSER_CONTEXT * 1                <--------------+    |
+//        +----------------------------------+                   |
+// 0x118  | XUSER_PROPERTY 0 (integer)       <-------------------+
+//        +----------------------------------+
 X_RESULT XSession::GetSessionByIDs(KernelState* kernel_state,
                                    XNKID* session_ids_ptr,
                                    uint32_t num_session_ids,
+                                   std::optional<uint32_t> proc_index,
                                    uint32_t search_results_ptr,
                                    uint32_t results_buffer_size) {
-  SEARCH_RESULTS* search_results =
-      kernel_state->memory()->TranslateVirtual<SEARCH_RESULTS*>(
+  if (results_buffer_size < sizeof(XSESSION_SEARCHRESULT_HEADER)) {
+    return X_ONLINE_E_SESSION_INSUFFICIENT_BUFFER;
+  }
+
+  auto* header =
+      kernel_state->memory()->TranslateVirtual<XSESSION_SEARCHRESULT_HEADER*>(
           search_results_ptr);
 
-  std::memset(search_results, 0, results_buffer_size);
+  std::memset(header, 0, results_buffer_size);
 
-  search_results->results_ptr =
-      reinterpret_cast<XSESSION_SEARCHRESULT*>(search_results + 1);
-
-  const uint32_t session_search_result_ptr =
-      kernel_state->memory()->HostToGuestVirtual(
-          std::to_address(search_results->results_ptr));
-
-  uint32_t result_index = 0;
+  std::vector<SessionObjectJSON> sessions;
 
   for (uint32_t i = 0; i < num_session_ids; i++) {
-    const xe::be<uint64_t> session_id = XNKIDtoUint64(&session_ids_ptr[i]);
+    const uint64_t session_id = XNKIDtoUint64(&session_ids_ptr[i]);
 
     IsValidXNKID(session_id);
 
     const auto session =
         kernel_state->GetXboxLiveAPI()->XSessionGet(session_id);
 
-    // Skip setting contexts and properties in such case.
+    // Skip sessions which no longer exist.
     if (!session.HostAddress().empty()) {
-      FillSessionSearchResult(session,
-                              &search_results->results_ptr[result_index]);
-
-      result_index++;
+      sessions.push_back(session);
     }
   }
 
-  search_results->header.search_results_count = result_index;
-  search_results->header.search_results_ptr = session_search_result_ptr;
+  const uint32_t session_count = static_cast<uint32_t>(sessions.size());
+  const uint32_t results_ptr =
+      search_results_ptr +
+      static_cast<uint32_t>(sizeof(XSESSION_SEARCHRESULT_HEADER));
+
+  std::span<uint8_t> free_space(
+      reinterpret_cast<uint8_t*>(header + 1),
+      results_buffer_size - sizeof(XSESSION_SEARCHRESULT_HEADER));
+
+  if (free_space.size() / sizeof(XSESSION_SEARCHRESULT) < session_count) {
+    return X_ONLINE_E_SESSION_INSUFFICIENT_BUFFER;
+  }
+
+  auto* results = reinterpret_cast<XSESSION_SEARCHRESULT*>(header + 1);
+
+  free_space =
+      free_space.subspan(session_count * sizeof(XSESSION_SEARCHRESULT));
+
+  for (uint32_t i = 0; i < session_count; i++) {
+    FillSessionSearchResult(sessions[i], &results[i]);
+
+    // Searches by ID don't return contexts or properties.
+    if (!proc_index.has_value()) {
+      continue;
+    }
+
+    const auto properties =
+        kernel_state->GetXboxLiveAPI()->SessionPropertiesGet(
+            sessions[i].SessionID_UInt(), proc_index.value());
+
+    if (!WriteSearchResultProperties(kernel_state, properties, &free_space,
+                                     &results[i])) {
+      XELOGW("{}: Results buffer of {} bytes is too small", __func__,
+             results_buffer_size);
+      return X_ONLINE_E_SESSION_INSUFFICIENT_BUFFER;
+    }
+  }
+
+  header->search_results_count = session_count;
+  header->search_results_ptr = results_ptr;
 
   return X_ERROR_SUCCESS;
+}
+
+bool XSession::WriteSearchResultProperties(
+    KernelState* kernel_state, const std::vector<xam::Property>& properties,
+    std::span<uint8_t>* free_space, XSESSION_SEARCHRESULT* result) {
+  uint32_t contexts_count = 0;
+  uint32_t properties_count = 0;
+  size_t extended_data_size = 0;
+
+  for (const auto& property : properties) {
+    if (property.IsContext()) {
+      contexts_count++;
+      continue;
+    }
+
+    properties_count++;
+
+    if (property.requires_additional_data()) {
+      extended_data_size += property.get_extended_data().size();
+    }
+  }
+
+  const size_t contexts_size = contexts_count * sizeof(xam::XUSER_CONTEXT);
+  const size_t properties_size = properties_count * sizeof(xam::XUSER_PROPERTY);
+  const size_t required_size =
+      contexts_size + properties_size + extended_data_size;
+
+  if (required_size > free_space->size()) {
+    return false;
+  }
+
+  if (!required_size) {
+    return true;
+  }
+
+  uint8_t* data = free_space->data();
+
+  auto* context_out = reinterpret_cast<xam::XUSER_CONTEXT*>(data);
+  auto* property_out =
+      reinterpret_cast<xam::XUSER_PROPERTY*>(data + contexts_size);
+  uint32_t extended_data_ptr = kernel_state->memory()->HostToGuestVirtual(
+      data + contexts_size + properties_size);
+
+  if (contexts_count) {
+    result->contexts_count = contexts_count;
+    result->contexts_ptr =
+        kernel_state->memory()->HostToGuestVirtual(context_out);
+  }
+
+  if (properties_count) {
+    result->properties_count = properties_count;
+    result->properties_ptr =
+        kernel_state->memory()->HostToGuestVirtual(property_out);
+  }
+
+  for (const auto& property : properties) {
+    if (property.IsContext()) {
+      context_out->context_id = property.GetPropertyId().value;
+      context_out->value = property.get_data()->data.u32;
+      context_out++;
+      continue;
+    }
+
+    if (property.requires_additional_data()) {
+      // WriteToGuest copies the data to this address.
+      property_out->data.data.binary.ptr = extended_data_ptr;
+      extended_data_ptr +=
+          static_cast<uint32_t>(property.get_extended_data().size());
+    }
+
+    property.WriteToGuest(property_out);
+    property_out++;
+  }
+
+  // The next session's contexts must be 4 byte aligned.
+  *free_space = free_space->subspan(
+      std::min(xe::align(required_size, size_t(4)), free_space->size()));
+
+  return true;
 }
 
 void XSession::FillSessionSearchResult(const SessionObjectJSON session,
