@@ -9,6 +9,9 @@
 
 #include "xenia/kernel/xenumerator.h"
 
+#include <algorithm>
+#include <span>
+
 #include "xenia/kernel/util/guest_string_writer.h"
 #include "xenia/memory.h"
 
@@ -107,6 +110,21 @@ bool XMarketplaceOfferEnumerator::Matches(
 
   if (!guest) {
     return true;
+  }
+
+  // The IDs are stored at the end of the buffer.
+  if (guest->version && guest->offer_ids_count && guest->buffer_ptr) {
+    const auto* offer_ids_ptr =
+        memory()->TranslateVirtual<const xe::be<uint64_t>*>(
+            guest->offer_ids_ptr);
+
+    const std::span offer_ids(offer_ids_ptr, guest->offer_ids_count.get());
+
+    if (std::ranges::none_of(offer_ids, [&item](const uint64_t offer_id) {
+          return offer_id == item.offer_id;
+        })) {
+      return false;
+    }
   }
 
   // Filter by the requested offer type mask, so match any offer sharing a bit

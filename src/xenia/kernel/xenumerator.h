@@ -298,15 +298,14 @@ struct X_MARKETPLACE_OFFER_ENUM_PRIVATE {
   xe::be<uint32_t> membership_tier;
   xe::be<uint32_t> title_id;
   xe::be<uint32_t> content_categories;
-  xe::be<uint32_t> unknown_28;
-  xe::be<uint32_t> unknown_2C;
-  xe::be<uint32_t> unknown_30;
+  xe::be<uint32_t> request_flags;  // Always 8
+  xe::be<uint32_t> starting_index;
+  xe::be<uint32_t> version;  // 0 = 0x40 bytes, 1 = 0x48 bytes with offer IDs
   xe::be<uint32_t> buffer_size;
   xe::be<uint32_t> buffer_ptr;
-  xe::be<uint32_t> unknown_3C;
-  xe::be<uint16_t> unknown_40;
-  xe::be<uint16_t> unknown_42;
-  xe::be<uint32_t> buffer_end_ptr;
+  xe::be<uint32_t> padding_3C;
+  xe::be<uint16_t> offer_ids_count;
+  xe::be<uint32_t> offer_ids_ptr;  // uint64_t*
 };
 static_assert_size(X_MARKETPLACE_OFFER_ENUM_PRIVATE, 0x48);
 
