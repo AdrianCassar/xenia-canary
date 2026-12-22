@@ -596,7 +596,7 @@ X_HRESULT XLiveBaseApp::XPresenceCreateEnumerator(uint32_t buffer_ptr,
       kernel_state_->xam_state()->GetUserProfile(user_index)->xuid();
 
   auto e = make_object<XStaticEnumerator<X_ONLINE_PRESENCE>>(kernel_state_,
-                                                             num_peers);
+                                                             max_peers);
   auto result = e->Initialize(user_index, app_id(), 0x5801A, 0x5801B, 0);
 
   if (XFAILED(result)) {
@@ -606,7 +606,7 @@ X_HRESULT XLiveBaseApp::XPresenceCreateEnumerator(uint32_t buffer_ptr,
   const auto peer_xuids =
       std::vector<uint64_t>(peer_xuids_ptr, peer_xuids_ptr + num_peers);
 
-  for (auto i = starting_index; i < e->items_per_enumerate(); i++) {
+  for (uint32_t i = starting_index; i < num_peers; i++) {
     const xe::be<uint64_t> peer_xuid = peer_xuids[i];
 
     const auto friends_manager = kernel_state_->friends_manager();
@@ -919,7 +919,7 @@ X_HRESULT XLiveBaseApp::XFriendsCreateEnumerator(uint32_t buffer_ptr,
     return result;
   }
 
-  for (auto i = friends_starting_index; i < e->items_per_enumerate(); i++) {
+  for (uint32_t i = friends_starting_index; i < X_ONLINE_MAX_FRIENDS; i++) {
     const auto peer = kernel_state_->friends_manager()->GetFriendFromIndex(
         profile->xuid(), i);
 
