@@ -2852,18 +2852,28 @@ X_HRESULT XLiveBaseApp::XMessageEnumerate(uint32_t buffer_ptr,
 
   uint64_t xuid = xe::load_and_swap<uint64_t>(memory_->TranslateVirtual(
       static_cast<uint32_t>(entry->xuid.argument_value_ptr)));
-  auto messages_count = memory_->TranslateVirtual<xe::be<uint32_t>*>(
-      static_cast<uint32_t>(entry->messages_count_ptr.argument_value_ptr));
-  X_MESSAGE_SUMMARY* message_summaries =
-      memory_->TranslateVirtual<X_MESSAGE_SUMMARY*>(static_cast<uint32_t>(
-          entry->message_summaries_ptr.argument_value_ptr));
+
+  const uint32_t messages_count_address =
+      static_cast<uint32_t>(entry->messages_count_ptr.argument_value_ptr);
+  const uint32_t message_summaries_address =
+      static_cast<uint32_t>(entry->message_summaries_ptr.argument_value_ptr);
+
+  if (!messages_count_address) {
+    return X_E_INVALIDARG;
+  }
+
+  auto messages_count =
+      memory_->TranslateVirtual<xe::be<uint32_t>*>(messages_count_address);
+  const uint32_t max_messages = *messages_count;
 
   *messages_count = 0;
 
-  for (uint32_t i = 0; i < *messages_count; i++) {
-    X_MESSAGE_SUMMARY* summary = &message_summaries[i];
-    std::memset(summary, 0, sizeof(X_MESSAGE_SUMMARY));
+  if (!message_summaries_address || max_messages > X_MAX_MESSAGE_SUMMARIES) {
+    return X_E_INVALIDARG;
   }
+
+  memory_->Zero(message_summaries_address,
+                max_messages * sizeof(X_MESSAGE_SUMMARY));
 
   return X_E_SUCCESS;
 }
