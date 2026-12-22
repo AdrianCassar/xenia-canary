@@ -96,7 +96,9 @@ uint32_t XStaticUntypedEnumerator::WriteItems(uint8_t* buffer_data,
 
 const X_MARKETPLACE_OFFER_ENUM_PRIVATE*
 XMarketplaceOfferEnumerator::GetPrivate() const {
-  if (extra_size() < sizeof(X_MARKETPLACE_OFFER_ENUM_PRIVATE)) {
+  // Version 0 ends before the offer IDs.
+  if (extra_size() <
+      offsetof(X_MARKETPLACE_OFFER_ENUM_PRIVATE, offer_ids_count)) {
     return nullptr;
   }
 
