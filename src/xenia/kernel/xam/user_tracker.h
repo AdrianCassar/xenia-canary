@@ -11,8 +11,10 @@
 #define XENIA_KERNEL_XAM_USER_TRACKER_H_
 
 #include <chrono>
+#include <mutex>
 #include <set>
 #include <span>
+#include <thread>
 
 #include "xenia/xbox.h"
 
@@ -75,9 +77,11 @@ class UserTracker {
   void CleanupOwnedSessions(const uint64_t xuid) const;
 
   // Periodic Maintenance
-  void PeriodicMaintenance(const uint64_t xuid, const size_t iteration_count);
-  void StartPeriodicMaintenance(const uint64_t xuid) const;
-  void StopPeriodicMaintenance(const uint64_t xuid) const;
+  void StartPeriodicMaintenance();
+  void StopPeriodicMaintenance(bool wait = true);
+  [[nodiscard]] std::unique_lock<std::mutex> PausePeriodicMaintenance() {
+    return std::unique_lock(periodic_maintenance_mutex_);
+  }
 
   // Context
   void UpdateContext(uint64_t xuid, uint32_t id, uint32_t value);
@@ -178,12 +182,20 @@ class UserTracker {
 
   void FlushUserData(const uint64_t xuid);
 
+  void RunPeriodicMaintenance(std::stop_token stop_token);
+  void MaintainConnection(size_t iteration_count);
+  void MaintainUser(UserProfile* user, uint32_t user_index);
+
   SpaInfo* spa_data_ = nullptr;
 
   std::set<uint64_t> tracked_xuids_;
 
   const std::chrono::seconds periodic_maintenance_interval_ = 5s;
   std::atomic<bool> backend_avalability_ = false;
+
+  std::mutex periodic_maintenance_mutex_;
+  std::mutex periodic_maintenance_thread_mutex_;
+  std::jthread periodic_maintenance_thread_;
 
   struct CaseInsensitive {
     bool operator()(const std::u16string lhs, const std::u16string rhs) const {

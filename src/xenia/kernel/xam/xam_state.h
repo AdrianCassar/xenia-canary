@@ -72,7 +72,7 @@ class XamState {
   void LoadSpaInfo(const SpaInfo* info);
 
   void StartPeriodicMaintenance() const;
-  void StopPeriodicMaintenance() const;
+  void StopPeriodicMaintenance(bool wait = true) const;
 
   void OnTitleTerminated() const;
 

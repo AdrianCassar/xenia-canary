@@ -238,14 +238,7 @@ class UserProfile {
     return owned_sessions_;
   };
 
-  xe::threading::PeriodicCallback* GetPeriodicMaintenanceTask() const {
-    return periodic_maintenance_task_.get();
-  };
-
-  void SetPeriodicMaintenanceTask(
-      std::unique_ptr<xe::threading::PeriodicCallback> task) {
-    periodic_maintenance_task_ = std::move(task);
-  };
+  size_t NextMaintenanceIteration() { return maintenance_iteration_++; }
 
  private:
   uint64_t xuid_;
@@ -254,7 +247,7 @@ class UserProfile {
   X_INVITE_INFO self_invite = {};
   std::vector<object_ref<XSession>> owned_sessions_;
   std::mutex owned_sessions_mutex_;
-  std::unique_ptr<xe::threading::PeriodicCallback> periodic_maintenance_task_;
+  size_t maintenance_iteration_ = 0;
 
   GpdInfoProfile dashboard_gpd_;
   std::map<uint32_t, GpdInfoTitle> games_gpd_;

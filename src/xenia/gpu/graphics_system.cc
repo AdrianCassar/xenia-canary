@@ -358,7 +358,7 @@ void GraphicsSystem::OnHostGpuLossFromAnyThread(bool is_responsible,
   config::SaveConfig();
 
   kernel_state()->GetXboxLiveAPI()->DeleteAllSessionsByMac();
-  kernel_state()->xam_state()->StopPeriodicMaintenance();
+  kernel_state()->xam_state()->StopPeriodicMaintenance(false);
 
   constexpr std::string_view kMessage =
       "Graphics device lost (probably due to an internal error)";

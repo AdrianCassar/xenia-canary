@@ -362,10 +362,14 @@ void ProfileManager::Login(const uint64_t xuid, const uint8_t user_index,
 
   MountProfile(xuid);
 
-  logged_profiles_[assigned_user_slot] =
-      std::make_unique<UserProfile>(xuid, &profile);
+  {
+    const auto maintenance_lock = user_tracker_->PausePeriodicMaintenance();
 
-  user_tracker_->AddUser(xuid);
+    logged_profiles_[assigned_user_slot] =
+        std::make_unique<UserProfile>(xuid, &profile);
+
+    user_tracker_->AddUser(xuid);
+  }
 
   if (notify) {
     kernel_state_->BroadcastNotification(kXNotificationSystemSignInChanged,
@@ -392,12 +396,17 @@ void ProfileManager::Logout(const uint8_t user_index, bool notify) {
     return;
   }
 
-  user_tracker_->StopPeriodicMaintenance(profile->second->xuid());
-  user_tracker_->CleanupOwnedSessions(profile->second->xuid());
-  kernel_state_->xam_state()->user_tracker()->RemoveUser(
-      profile->second->xuid());
-  DismountProfile(profile->second->xuid());
-  logged_profiles_.erase(profile);
+  {
+    // Waits until the maintenance thread is done with the profile.
+    const auto maintenance_lock = user_tracker_->PausePeriodicMaintenance();
+
+    user_tracker_->CleanupOwnedSessions(profile->second->xuid());
+    kernel_state_->xam_state()->user_tracker()->RemoveUser(
+        profile->second->xuid());
+    DismountProfile(profile->second->xuid());
+    logged_profiles_.erase(profile);
+  }
+
   if (notify) {
     kernel_state_->BroadcastNotification(kXNotificationSystemSignInChanged,
                                          GetUsedUserSlots().to_ulong());

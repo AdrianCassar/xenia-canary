@@ -103,6 +103,8 @@ KernelState::KernelState(Memory* memory, cpu::Processor* processor,
 }
 
 KernelState::~KernelState() {
+  xam_state_->StopPeriodicMaintenance();
+
   SetExecutableModule(nullptr);
 
   if (dispatch_thread_running_) {

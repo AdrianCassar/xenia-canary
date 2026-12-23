@@ -235,23 +235,11 @@ void XamState::LoadSpaInfo(const SpaInfo* info) {
 }
 
 void XamState::StartPeriodicMaintenance() const {
-  for (uint32_t user_index = 0; user_index < XUserMaxUserCount; user_index++) {
-    const auto profile = GetUserProfile(user_index);
-
-    if (profile) {
-      user_tracker()->StartPeriodicMaintenance(profile->xuid());
-    }
-  }
+  user_tracker()->StartPeriodicMaintenance();
 }
 
-void XamState::StopPeriodicMaintenance() const {
-  for (uint32_t user_index = 0; user_index < XUserMaxUserCount; user_index++) {
-    const auto profile = GetUserProfile(user_index);
-
-    if (profile) {
-      user_tracker()->StopPeriodicMaintenance(profile->xuid());
-    }
-  }
+void XamState::StopPeriodicMaintenance(bool wait) const {
+  user_tracker()->StopPeriodicMaintenance(wait);
 }
 
 void XamState::OnTitleTerminated() const {

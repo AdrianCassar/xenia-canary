@@ -1663,7 +1663,7 @@ bool Emulator::ExceptionCallback(Exception* ex) {
 
   ShowCrashDialog(std::move(report));
   GetXboxLiveAPI()->DeleteAllSessionsByMac();
-  kernel_state()->xam_state()->StopPeriodicMaintenance();
+  kernel_state()->xam_state()->StopPeriodicMaintenance(false);
 
   // Now suspend ourself (we should be a guest thread).
   current_thread->Suspend(nullptr);

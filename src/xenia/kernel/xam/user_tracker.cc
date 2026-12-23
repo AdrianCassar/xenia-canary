@@ -8,6 +8,7 @@
  */
 
 #include <algorithm>
+#include <condition_variable>
 #include <ranges>
 #include <vector>
 
@@ -48,10 +49,6 @@ bool UserTracker::AddUser(uint64_t xuid) {
     AddTitleToPlayedList(xuid);
     AddDefaultProperties(xuid);
     AddDefaultContexts(xuid);
-  }
-
-  if (kernel_state()->emulator()->is_title_open()) {
-    StartPeriodicMaintenance(xuid);
   }
 
   return true;
@@ -1716,86 +1713,87 @@ void UserTracker::CleanupOwnedSessions(uint64_t xuid) const {
   }
 }
 
-// Should periodic maintenance be per-user or all users?
-void UserTracker::PeriodicMaintenance(uint64_t xuid, size_t iteration_count) {
-  if (!kernel_state()->emulator()->is_title_open()) {
+void UserTracker::StartPeriodicMaintenance() {
+  std::lock_guard lock(periodic_maintenance_thread_mutex_);
+
+  if (periodic_maintenance_thread_.joinable()) {
     return;
   }
 
-  auto user = kernel_state()->xam_state()->GetUserProfile(xuid);
-  if (!user) {
+  periodic_maintenance_thread_ =
+      std::jthread([this](std::stop_token stop_token) {
+        RunPeriodicMaintenance(std::move(stop_token));
+      });
+
+  XELOGD("Started Periodic Maintenance");
+}
+
+void UserTracker::StopPeriodicMaintenance(bool wait) {
+  std::unique_lock lock(periodic_maintenance_thread_mutex_, std::defer_lock);
+
+  if (wait) {
+    lock.lock();
+  } else if (!lock.try_lock()) {
+    // Another thread is already starting or stopping it.
     return;
   }
 
-  const auto presence_manager = kernel_state()->presence_manager();
-
-  const bool updated_presence_string =
-      presence_manager->UpdateLocalPresence(user->xuid());
-
-  // Update discord rich presence before checking live state.
-  if (updated_presence_string) {
-    const std::u16string updated_presence = user->GetPresenceString();
-
-    XELOGI("Periodic Maintenance (Presence): {} - {}", user->name(),
-           xe::to_utf8(updated_presence));
-
-    const uint32_t user_index =
-        kernel_state()->xam_state()->GetUserIndexAssignedToProfileFromXUID(
-            xuid);
-
-    if (cvars::discord_presence_user_index == user_index) {
-      kernel_state()->emulator()->on_presence_change(
-          kernel_state()->emulator()->title_name(), updated_presence);
-    }
+  if (!periodic_maintenance_thread_.joinable()) {
+    return;
   }
 
-  const uint32_t user_index =
-      kernel_state()->xam_state()->GetUserIndexAssignedToProfileFromXUID(xuid);
+  periodic_maintenance_thread_.request_stop();
 
-  // Discord invites
-  if (cvars::discord && cvars::discord_presence_user_index == user_index &&
-      HasOwnedSessions(xuid)) {
-    const auto valid_session = user->FindValidInviteSession();
+  if (!wait) {
+    return;
+  }
 
-    if (valid_session.has_value()) {
-      const auto& session = valid_session.value();
+  periodic_maintenance_thread_.join();
 
-      const XSESSION_LOCAL_DETAILS cached_session_details =
-          user->GetDiscordInviteSessionDetails();
-      const XSESSION_LOCAL_DETAILS session_details =
-          session->GetSessionDetails();
+  XELOGD("Stopped Periodic Maintenance");
+}
 
-      if (cached_session_details != session_details) {
-        const XSESSION_INFO session_info = session->GetSessionInfo();
-        const uint32_t party_size = session->GetMembersCount();
-        const uint32_t party_max = session->GetTotalMaxSlots();
+void UserTracker::RunPeriodicMaintenance(std::stop_token stop_token) {
+  xe::threading::set_name("Periodic Maintenance");
 
-        kernel_state()->emulator()->on_session_change(
-            &session_info, party_size, party_max, user->GetOnlineXUID());
-        user->SetDiscordInviteSessionDetails(session_details);
-      }
-    } else {
-      const XSESSION_LOCAL_DETAILS cached_session_details =
-          user->GetDiscordInviteSessionDetails();
-      const XSESSION_LOCAL_DETAILS empty_session_details = {};
+  std::mutex wait_mutex;
+  std::condition_variable_any wait_cond;
+  std::unique_lock wait_lock(wait_mutex);
 
-      // Reset cached session details since there is no longer a valid invite
-      // session available.
-      if (cached_session_details != empty_session_details) {
-        kernel_state()->emulator()->on_session_change(nullptr, 0, 0, 0);
-        user->SetDiscordInviteSessionDetails(empty_session_details);
+  for (size_t iteration_count = 0; !stop_token.stop_requested();
+       iteration_count++) {
+    if (kernel_state()->emulator()->is_title_open()) {
+      MaintainConnection(iteration_count);
+
+      for (uint32_t user_index = 0; user_index < XUserMaxUserCount;
+           user_index++) {
+        if (stop_token.stop_requested()) {
+          return;
+        }
+
+        const auto lock = PausePeriodicMaintenance();
+        const auto user =
+            kernel_state()->xam_state()->GetUserProfile(user_index);
+
+        if (user) {
+          MaintainUser(user, user_index);
+        }
       }
     }
 
-    xe::discord::DiscordPresence::Update();
+    // Stopping ends the wait early.
+    wait_cond.wait_for(wait_lock, stop_token, periodic_maintenance_interval_,
+                       [] { return false; });
   }
+}
 
-  const auto xbox_live_api = kernel_state()->GetXboxLiveAPI();
-
+void UserTracker::MaintainConnection(size_t iteration_count) {
   // If we are in offline mode then don't try connecting to backend.
   if (cvars::network_mode == NETWORK_MODE::OFFLINE) {
     return;
   }
+
+  const auto xbox_live_api = kernel_state()->GetXboxLiveAPI();
 
   // Check heartbeat every 10s.
   const auto heartbeat_modulo = 10s / periodic_maintenance_interval_;
@@ -1843,8 +1841,72 @@ void UserTracker::PeriodicMaintenance(uint64_t xuid, size_t iteration_count) {
       }
     }
   }
+}
 
-  if (!xbox_live_api->IsConnectedToServer()) {
+void UserTracker::MaintainUser(UserProfile* user, uint32_t user_index) {
+  const uint64_t xuid = user->xuid();
+  const size_t iteration_count = user->NextMaintenanceIteration();
+
+  const auto presence_manager = kernel_state()->presence_manager();
+
+  const bool updated_presence_string =
+      presence_manager->UpdateLocalPresence(user->xuid());
+
+  // Update discord rich presence before checking live state.
+  if (updated_presence_string) {
+    const std::u16string updated_presence = user->GetPresenceString();
+
+    XELOGI("Periodic Maintenance (Presence): {} - {}", user->name(),
+           xe::to_utf8(updated_presence));
+
+    if (cvars::discord_presence_user_index == user_index) {
+      kernel_state()->emulator()->on_presence_change(
+          kernel_state()->emulator()->title_name(), updated_presence);
+    }
+  }
+
+  // Discord invites
+  if (cvars::discord && cvars::discord_presence_user_index == user_index &&
+      HasOwnedSessions(xuid)) {
+    const auto valid_session = user->FindValidInviteSession();
+
+    if (valid_session.has_value()) {
+      const auto& session = valid_session.value();
+
+      const XSESSION_LOCAL_DETAILS cached_session_details =
+          user->GetDiscordInviteSessionDetails();
+      const XSESSION_LOCAL_DETAILS session_details =
+          session->GetSessionDetails();
+
+      if (cached_session_details != session_details) {
+        const XSESSION_INFO session_info = session->GetSessionInfo();
+        const uint32_t party_size = session->GetMembersCount();
+        const uint32_t party_max = session->GetTotalMaxSlots();
+
+        kernel_state()->emulator()->on_session_change(
+            &session_info, party_size, party_max, user->GetOnlineXUID());
+        user->SetDiscordInviteSessionDetails(session_details);
+      }
+    } else {
+      const XSESSION_LOCAL_DETAILS cached_session_details =
+          user->GetDiscordInviteSessionDetails();
+      const XSESSION_LOCAL_DETAILS empty_session_details = {};
+
+      // Reset cached session details since there is no longer a valid invite
+      // session available.
+      if (cached_session_details != empty_session_details) {
+        kernel_state()->emulator()->on_session_change(nullptr, 0, 0, 0);
+        user->SetDiscordInviteSessionDetails(empty_session_details);
+      }
+    }
+
+    xe::discord::DiscordPresence::Update();
+  }
+
+  const auto xbox_live_api = kernel_state()->GetXboxLiveAPI();
+
+  if (cvars::network_mode == NETWORK_MODE::OFFLINE ||
+      !xbox_live_api->IsConnectedToServer()) {
     return;
   }
 
@@ -1901,57 +1963,6 @@ void UserTracker::PeriodicMaintenance(uint64_t xuid, size_t iteration_count) {
         }
       }
     }
-  }
-}
-
-void UserTracker::StartPeriodicMaintenance(uint64_t xuid) const {
-  auto user = kernel_state()->xam_state()->GetUserProfile(xuid);
-  if (!user) {
-    return;
-  }
-
-  const auto user_index = kernel_state()
-                              ->xam_state()
-                              ->profile_manager()
-                              ->GetUserIndexAssignedToProfile(xuid);
-
-  // TODO(Adrian):
-  // Netplay doesn't support multiple local profiles too well.
-  // We only register user index 0 on backend therefore start periodic
-  // maintenance only for that user for now.
-  if (user_index > 0) {
-    XELOGI(fmt::format("Skip Starting Periodic Maintenance for {:016X}", xuid));
-    return;
-  }
-
-  if (user->GetPeriodicMaintenanceTask()) {
-    return;
-  }
-
-  auto run = [iteration_count = size_t(0), xuid]() mutable {
-    kernel_state()->xam_state()->user_tracker()->PeriodicMaintenance(
-        xuid, iteration_count);
-    iteration_count++;
-  };
-
-  XELOGD(fmt::format("Started Periodic Maintenance:: {:016X}", xuid));
-
-  auto periodic_task = xe::threading::PeriodicCallback::CreateRepeating(
-      periodic_maintenance_interval_, run,
-      fmt::format("Periodic Maintenance: {}", user->name()).c_str());
-
-  user->SetPeriodicMaintenanceTask(std::move(periodic_task));
-}
-
-void UserTracker::StopPeriodicMaintenance(uint64_t xuid) const {
-  auto user = kernel_state()->xam_state()->GetUserProfile(xuid);
-  if (!user) {
-    return;
-  }
-
-  if (user->GetPeriodicMaintenanceTask()) {
-    XELOGD(fmt::format("Stopped Periodic Maintenance: {:016X}", xuid));
-    user->SetPeriodicMaintenanceTask({});
   }
 }
 
