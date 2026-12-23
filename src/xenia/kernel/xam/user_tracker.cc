@@ -908,15 +908,15 @@ void UserTracker::AddProperty(const uint64_t xuid, const Property* property) {
   user->properties_.push_back(*property);
 }
 
-X_STATUS UserTracker::GetProperty(const uint64_t xuid, uint32_t* property_size,
+X_STATUS UserTracker::GetProperty(const uint64_t xuid,
+                                  xe::be<uint32_t>* property_size,
                                   XUSER_PROPERTY* property) {
   auto user = kernel_state()->xam_state()->GetUserProfile(xuid);
   if (!user) {
     return X_E_NOTFOUND;
   }
 
-  *property_size = 0;
-  const auto& property_id = property->property_id;
+  const uint32_t property_id = property->property_id;
 
   std::lock_guard prop_lock(user->prop_mutex);
 
@@ -927,17 +927,46 @@ X_STATUS UserTracker::GetProperty(const uint64_t xuid, uint32_t* property_size,
       });
 
   if (entry == user->properties_.cend()) {
+    return X_E_NOTFOUND;
+  }
+
+  if (!entry->requires_additional_data()) {
+    *property_size = sizeof(XUSER_PROPERTY);
+    entry->WriteToGuest(property);
+    return X_E_SUCCESS;
+  }
+
+  const uint32_t data_ptr = property->data.data.binary.ptr;
+
+  if (!data_ptr) {
     return X_E_INVALIDARG;
   }
 
-  if (entry->requires_additional_data()) {
-    if (!property->data.data.binary.ptr) {
-      return X_E_INVALIDARG;
-    }
+  const bool is_string = entry->get_type() == X_USER_DATA_TYPE::WSTRING;
+  const uint32_t buffer_size = property->data.data.binary.size;
+  const auto extended_data = entry->get_extended_data();
+  const uint32_t data_size = static_cast<uint32_t>(extended_data.size());
+
+  *property_size = sizeof(XUSER_PROPERTY) + data_size;
+
+  if (buffer_size < data_size ||
+      (is_string && buffer_size < sizeof(char16_t))) {
+    return X_E_INSUFFICIENT_BUFFER;
   }
 
-  *property_size = static_cast<uint32_t>(entry->get_data_size());
   entry->WriteToGuest(property);
+
+  // Strings are always null terminated.
+  if (is_string) {
+    const std::u16string_view stored_string(
+        reinterpret_cast<const char16_t*>(extended_data.data()),
+        data_size / sizeof(char16_t));
+
+    string_util::copy_truncating(
+        kernel_memory()->TranslateVirtual<char16_t*>(data_ptr), stored_string,
+        stored_string.size());
+  }
+
   return X_E_SUCCESS;
 }
 
