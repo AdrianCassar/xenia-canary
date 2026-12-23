@@ -1429,12 +1429,12 @@ dword_result_t NetDll_XNetQosGetListenStats_entry(
          xnkid_ptr.guest_address(), qos_stats_ptr.guest_address());
 
   if (qos_stats_ptr) {
-    qos_stats_ptr->requests_received_count = 1;
-    qos_stats_ptr->probes_received_count = 1;
-    qos_stats_ptr->slots_full_discards_count = 1;
-    qos_stats_ptr->data_replies_sent_count = 1;
-    qos_stats_ptr->data_reply_bytes_sent = 1;
-    qos_stats_ptr->probe_replies_sent_count = 1;
+    qos_stats_ptr->requests_received_count = 0;
+    qos_stats_ptr->probes_received_count = 0;
+    qos_stats_ptr->slots_full_discards_count = 0;
+    qos_stats_ptr->data_replies_sent_count = 0;
+    qos_stats_ptr->data_reply_bytes_sent = 0;
+    qos_stats_ptr->probe_replies_sent_count = 0;
   }
 
   return X_ERROR_SUCCESS;
