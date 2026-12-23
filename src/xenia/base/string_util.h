@@ -11,6 +11,7 @@
 #define XENIA_BASE_STRING_UTIL_H_
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <cstddef>
 #include <cstring>
@@ -144,6 +145,45 @@ inline bool hex_string_to_array(std::vector<uint8_t>& output_array,
 }
 
 inline std::string BoolToString(bool value) { return value ? "true" : "false"; }
+
+// One byte per character, '?' past U+00FF.
+inline char utf16_to_ansi(char16_t c) {
+  return c <= 0xFF ? static_cast<char>(c) : '?';
+}
+
+inline std::string utf16_to_ansi(const std::u16string_view source) {
+  std::string result;
+  result.reserve(source.size());
+
+  for (const char16_t c : source) {
+    result += utf16_to_ansi(c);
+  }
+
+  return result;
+}
+
+// Widens each byte, without decoding UTF-8.
+inline std::u16string ansi_to_utf16(const std::string_view source) {
+  std::u16string result;
+  result.reserve(source.size());
+
+  for (const char c : source) {
+    result += static_cast<uint8_t>(c);
+  }
+
+  return result;
+}
+
+// Lowercases ASCII letters, without decoding UTF-8.
+inline std::string lower_ansi(const std::string_view source) {
+  std::string result(source);
+
+  for (char& c : result) {
+    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  }
+
+  return result;
+}
 
 inline std::string ltrim(const std::string& value) {
   const size_t begin = value.find_first_not_of(" \t\n\v\f\r");

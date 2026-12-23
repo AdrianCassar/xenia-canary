@@ -8,9 +8,9 @@
  */
 
 #include <algorithm>
+#include <memory>
 #include <mutex>
 #include <random>
-#include <regex>
 
 // clang-format off
 // We want to include platform.h first to define NOMINMAX to prevent window.h
@@ -22,9 +22,11 @@
 #include "xenia/base/logging.h"
 #include "xenia/kernel/XLiveAPI.h"
 #include "xenia/kernel/kernel_state.h"
+#include "xenia/kernel/util/curl_utils.h"
 #include "xenia/kernel/util/net_utils.h"
 #include "xenia/kernel/util/network_adapter_manager_interface.h"
 #include "xenia/kernel/util/shim_utils.h"
+#include "xenia/kernel/xam/xam_live_hive.h"
 #include "xenia/kernel/xam/xam_module.h"
 #include "xenia/kernel/xam/xam_net.h"
 #include "xenia/kernel/xam/xam_private.h"
@@ -32,6 +34,7 @@
 #include "xenia/kernel/xboxkrnl/xboxkrnl_modules.h"
 #include "xenia/kernel/xboxkrnl/xboxkrnl_threading.h"
 #include "xenia/kernel/xevent.h"
+#include "xenia/kernel/xhttp/xhttp.h"
 #include "xenia/kernel/xsocket.h"
 #include "xenia/kernel/xthread.h"
 #include "xenia/xbox.h"
@@ -46,8 +49,6 @@
 #include <sys/select.h>
 #include <sys/socket.h>
 #endif
-
-DECLARE_bool(xhttp);
 
 DECLARE_bool(log_mask_ips);
 
@@ -181,44 +182,64 @@ dword_result_t NetDll_XnpLogonGetStatus_entry(
 }
 DECLARE_XAM_EXPORT1(NetDll_XnpLogonGetStatus, kNetworking, kStub);
 
-// Alias XAuthGetToken
-dword_result_t XamGetToken_entry(dword_t user_index, lpstring_t url_ptr,
-                                 dword_t url_size, lpdword_t token_out_ptr,
-                                 pointer_t<XAM_OVERLAPPED> overlapped_ptr) {
-  if (user_index >= XUserMaxUserCount) {
+dword_result_t XamRequestToken_entry(dword_t flags, dword_t user_index,
+                                     lpstring_t url_ptr, dword_t url_size,
+                                     lpdword_t token_out_ptr,
+                                     pointer_t<XAM_OVERLAPPED> overlapped_ptr) {
+  const uint32_t type = flags & XAM_TOKEN_TYPE_MASK;
+  const bool xam_token = (flags & XAM_TOKEN_XAM) != 0;
+
+  if ((flags & ~XAM_TOKEN_VALID_FLAGS) || !token_out_ptr ||
+      (!xam_token && !url_ptr)) {
     return X_ERROR_INVALID_PARAMETER;
+  }
+
+  if (user_index != XUserIndexAny && user_index >= XUserMaxUserCount) {
+    return X_ERROR_INVALID_PARAMETER;
+  }
+
+  *token_out_ptr = 0;
+
+  if (url_size > XAM_TOKEN_MAX_URL_SIZE) {
+    return X_ERROR_BUFFER_OVERFLOW;
+  }
+
+  if (!type || type == XAM_TOKEN_TYPE_MASK || (type == 1 && (flags & 0xC))) {
+    return X_ERROR_INVALID_PARAMETER;
+  }
+
+  if (user_index != XUserIndexAny &&
+      !kernel_state()->xam_state()->IsUserSignedIn(user_index)) {
+    return X_ERROR_NO_SUCH_USER;
   }
 
   auto run = [=](uint32_t& extended_error, uint32_t& length) {
     extended_error = X_ERROR_SUCCESS;
     length = 0;
 
-    const std::string url(url_ptr.value(), url_size);
-
-    XELOGI("XamGetToken: URL - {}", url);
+    const std::string mock_token = "MOCK_XBOX_STS_TOKEN";
+    const uint32_t mock_token_len = static_cast<uint32_t>(mock_token.size());
 
     const uint32_t token_address =
         kernel_memory()->SystemHeapAlloc(sizeof(XAM_RELYING_PARTY_TOKEN));
+
+    const uint32_t token_data_address =
+        kernel_memory()->SystemHeapAlloc(mock_token_len);
 
     auto token_ptr =
         kernel_memory()->TranslateVirtual<XAM_RELYING_PARTY_TOKEN*>(
             token_address);
 
-    *token_out_ptr = token_address;
-
-    const std::string mock_token = "MOCK_XBOX_STS_TOKEN";
-    const uint32_t mock_token_len = static_cast<uint32_t>(mock_token.size());
-
-    const uint32_t token_data_addrress =
-        kernel_memory()->SystemHeapAlloc(mock_token.size());
-
     uint8_t* token_data =
-        kernel_memory()->TranslateVirtual<uint8_t*>(token_data_addrress);
+        kernel_memory()->TranslateVirtual<uint8_t*>(token_data_address);
 
     std::memcpy(token_data, mock_token.data(), mock_token_len);
 
-    token_ptr->token_data_ptr = token_data_addrress;
+    token_ptr->reserved = 0;
     token_ptr->length = mock_token_len;
+    token_ptr->token_data_ptr = token_data_address;
+
+    *token_out_ptr = token_address;
 
     return X_ERROR_SUCCESS;
   };
@@ -231,7 +252,16 @@ dword_result_t XamGetToken_entry(dword_t user_index, lpstring_t url_ptr,
   kernel_state()->CompleteOverlappedDeferredEx(run, overlapped_ptr);
   return X_ERROR_IO_PENDING;
 }
-DECLARE_XAM_EXPORT1(XamGetToken, kNetworking, kStub);
+DECLARE_XAM_EXPORT1(XamRequestToken, kNetworking, kSketchy);
+
+// Alias XAuthGetToken
+dword_result_t XamGetToken_entry(dword_t user_index, lpstring_t url_ptr,
+                                 dword_t url_size, lpdword_t token_out_ptr,
+                                 pointer_t<XAM_OVERLAPPED> overlapped_ptr) {
+  return XamRequestToken_entry(1, user_index, url_ptr, url_size, token_out_ptr,
+                               overlapped_ptr);
+}
+DECLARE_XAM_EXPORT1(XamGetToken, kNetworking, kSketchy);
 
 void XamFreeToken_entry(pointer_t<XAM_RELYING_PARTY_TOKEN> token_ptr) {
   if (token_ptr) {
@@ -1449,21 +1479,20 @@ dword_result_t XamGetServiceEndpoint_entry(
   }
 
   const std::string service_name = service_name_ptr.value();
+  auto* live_api = kernel_state()->GetXboxLiveAPI();
 
-  std::string service_endpoint = fmt::format(
-      "{}{}", kernel_state()->GetXboxLiveAPI()->GetApiAddress(), service_name);
-  const std::string fallback_service_endpoint =
-      fmt::format("http://xbox.com/{}", service_name);
+  std::string api_address = live_api->GetApiAddress();
 
-  CURLU* url = curl_url();
-  CURLUcode rc = curl_url_set(url, CURLUPART_URL, service_endpoint.c_str(), 0);
-
-  // Check if endpoint has scheme, protocol expected for XHttpCrackUrl.
-  if (rc == CURLUE_BAD_SCHEME) {
-    service_endpoint = fmt::format("http://{}", service_endpoint);
+  if (api_address.find("://") == std::string::npos) {
+    api_address = fmt::format("http://{}", api_address);
   }
 
-  curl_url_cleanup(url);
+  const auto service =
+      GetLiveHiveValue(fmt::format("LiveServiceUrl.{}", service_name));
+  const std::string service_endpoint(service.value_or(std::string_view()));
+
+  const std::string service_host =
+      util::GetUrlPart(service_endpoint, CURLUPART_HOST);
 
   auto run = [=](uint32_t& extended_error, uint32_t& length) {
     extended_error = X_ERROR_SUCCESS;
@@ -1471,22 +1500,24 @@ dword_result_t XamGetServiceEndpoint_entry(
 
     std::memset(service_endpoint_ptr, 0, service_endpoint_len);
 
-    // 41560914 uses endpoint length of 64
-    if (service_endpoint_len < service_endpoint.size() + 1) {
-      if (service_endpoint_len < fallback_service_endpoint.size() + 1) {
-        extended_error = X_ERROR_INSUFFICIENT_BUFFER;
-        return X_ERROR_FUNCTION_FAILED;
-      } else {
-        xe::string_util::copy_truncating(service_endpoint_ptr,
-                                         fallback_service_endpoint.c_str(),
-                                         service_endpoint_len);
-        XELOGI("XamGetServiceEndpoint: {}", fallback_service_endpoint.c_str());
-      }
-    } else {
-      xe::string_util::copy_truncating(
-          service_endpoint_ptr, service_endpoint.c_str(), service_endpoint_len);
-      XELOGI("XamGetServiceEndpoint: {}", service_endpoint.c_str());
+    if (service_host.empty()) {
+      extended_error = X_ERROR_NOT_FOUND;
+      return X_ERROR_FUNCTION_FAILED;
     }
+
+    if (service_endpoint_len < service_endpoint.size() + 1) {
+      extended_error = X_ERROR_INSUFFICIENT_BUFFER;
+      return X_ERROR_FUNCTION_FAILED;
+    }
+
+    if (live_api->GetHostRedirect(service_host).empty()) {
+      live_api->SetHostRedirect(
+          service_host,
+          api_address + service_host.substr(0, service_host.find('.')));
+    }
+
+    xe::string_util::copy_truncating(
+        service_endpoint_ptr, service_endpoint.c_str(), service_endpoint_len);
 
     return X_ERROR_SUCCESS;
   };
@@ -1563,365 +1594,6 @@ dword_result_t XampXAuthGetTitleBuffer_entry() {
   return title_buffer_ptr;
 }
 DECLARE_XAM_EXPORT1(XampXAuthGetTitleBuffer, kNetworking, kStub);
-
-dword_result_t NetDll_XHttpStartup_entry(dword_t caller, dword_t reserved,
-                                         dword_t reserved_ptr) {
-  // Console returns 1 even without network access
-
-  if (kernel_state()->emulator()->title_id() == kDashboardID ||
-      kernel_state()->emulator()->title_id() == kAvatarEditorID) {
-    return 1;
-  }
-
-  // We're suppose to set error code if we fail function
-  // XThread::SetLastError(XHTTP_ERROR_CONNECTION_ERROR);
-  return cvars::xhttp;
-}
-DECLARE_XAM_EXPORT1(NetDll_XHttpStartup, kNetworking, kStub);
-
-void NetDll_XHttpShutdown_entry(dword_t caller) {}
-DECLARE_XAM_EXPORT1(NetDll_XHttpShutdown, kNetworking, kStub);
-
-dword_result_t NetDll_XHttpCrackUrl_entry(
-    dword_t caller, lpstring_t url_ptr, dword_t url_length, dword_t flags,
-    pointer_t<XHTTP_URL_COMPONENTS> url_components_ptr) {
-  if (!url_ptr || !url_components_ptr ||
-      url_components_ptr->struct_size != sizeof(XHTTP_URL_COMPONENTS)) {
-    XThread::SetLastError(X_ERROR_INVALID_PARAMETER);
-    return false;
-  }
-
-  // X_ICU_ESCAPE is unsupported ignore it.
-
-  bool insufficient_buffer =
-      url_components_ptr->scheme_ptr && !url_components_ptr->scheme_length ||
-      url_components_ptr->host_name_ptr &&
-          !url_components_ptr->host_name_length ||
-      url_components_ptr->user_name_ptr &&
-          !url_components_ptr->user_name_length ||
-      url_components_ptr->password_ptr &&
-          !url_components_ptr->password_length ||
-      url_components_ptr->url_path_ptr &&
-          !url_components_ptr->url_path_length ||
-      url_components_ptr->extra_info_ptr &&
-          !url_components_ptr->extra_info_length;
-
-  auto decode_string = [](const std::string& encoded_component) -> std::string {
-    CURL* curl = curl_easy_init();
-
-    if (!curl) {
-      return "";
-    }
-
-    std::string decoded_component;
-    int component_length = 0;
-
-    char* decoded_output = curl_easy_unescape(
-        curl, encoded_component.c_str(),
-        static_cast<int>(encoded_component.size()), &component_length);
-
-    if (decoded_output) {
-      decoded_component.assign(decoded_output,
-                               static_cast<size_t>(component_length));
-      curl_free(decoded_output);
-    }
-
-    curl_easy_cleanup(curl);
-
-    return decoded_component;
-  };
-
-  std::string url_to_process = url_ptr.value();
-
-  if (url_length) {
-    url_to_process = url_ptr.value().substr(0, url_length);
-  }
-
-  CURLU* url = curl_url();
-
-  if (url) {
-    CURLUcode rc = curl_url_set(url, CURLUPART_URL, url_to_process.c_str(), 0);
-
-    // Assert if URL is bad format
-    assert_zero(rc);
-
-    if (rc) {
-      url_components_ptr->scheme = -1;
-    }
-
-    curl_url_cleanup(url);
-  }
-
-  std::regex url_regex(
-      R"(^([a-zA-Z]+)://(?:([^:@]+)(?::([^:@]*))?@)?([^/:]+)(?::(\d+))?((/[^?#]*)(\?[^#]*)?(#[^ ]*)?)?$)",
-      std::regex_constants::icase);
-
-  std::smatch matches;
-
-  auto ProcessComponent = [decode_string, flags, kernel_state = kernel_state()](
-                              const uint32_t component_result_ptr,
-                              uint32_t& component_ptr,
-                              uint32_t& component_length_ptr, uint32_t size) {
-    if (component_ptr) {
-      // Include null terminator
-      const uint32_t min_buffer_size = size + 1;
-
-      if (!component_length_ptr || component_length_ptr < min_buffer_size) {
-        component_length_ptr = min_buffer_size;
-        return false;
-      }
-
-      char* result_dst_ptr =
-          kernel_state->memory()->TranslateVirtual<char*>(component_ptr);
-
-      char* result_src_ptr =
-          kernel_state->memory()->TranslateVirtual<char*>(component_result_ptr);
-
-      const std::string component_data(result_src_ptr, size);
-      const std::string processed_data =
-          flags & X_ICU_DECODE ? decode_string(component_data) : component_data;
-
-      xe::string_util::copy_truncating(result_dst_ptr, processed_data.c_str(),
-                                       component_length_ptr);
-      component_length_ptr = processed_data.size();
-    } else if (component_length_ptr) {
-      component_ptr = component_result_ptr;
-      component_length_ptr = size;
-    }
-
-    return true;
-  };
-
-  bool result = true;
-
-  if (std::regex_match(url_to_process, matches, url_regex)) {
-    for (size_t i = 0; i < matches.size(); ++i) {
-      std::ssub_match sub_match = matches[i];
-
-      if (sub_match.matched) {
-        const uint32_t result_ptr = url_ptr.guest_address() +
-                                    static_cast<uint32_t>(matches.position(i));
-
-        const uint32_t length = static_cast<uint32_t>(sub_match.length());
-
-        const X_URL_COMPONENTS current_component =
-            static_cast<X_URL_COMPONENTS>(i);
-
-        switch (current_component) {
-          case X_URL_COMPONENTS::Full: {
-            // Skip
-            continue;
-          } break;
-          case X_URL_COMPONENTS::Protocol: {
-            uint32_t scheme_ptr_out = url_components_ptr->scheme_ptr;
-            uint32_t scheme_length_out = url_components_ptr->scheme_length;
-
-            const bool component_result = ProcessComponent(
-                result_ptr, scheme_ptr_out, scheme_length_out, length);
-
-            url_components_ptr->scheme_length = scheme_length_out;
-
-            if (component_result) {
-              if (!url_components_ptr->scheme_ptr) {
-                url_components_ptr->scheme_ptr = scheme_ptr_out;
-              }
-            } else {
-              insufficient_buffer = true;
-            }
-
-            const char* scheme_data_ptr =
-                kernel_state()->memory()->TranslateVirtual<char*>(result_ptr);
-
-            std::string schema_data = std::string(scheme_data_ptr, length);
-
-            X_INTERNET_SCHEME scheme_type = {};
-
-            // Set default scheme and port
-            if (utf8::equal_case(schema_data.c_str(), "http")) {
-              scheme_type = X_INTERNET_SCHEME::HTTP;
-              url_components_ptr->port = 80;
-            } else if (utf8::equal_case(schema_data.c_str(), "https")) {
-              scheme_type = X_INTERNET_SCHEME::HTTPS;
-              url_components_ptr->port = 443;
-            }
-
-            url_components_ptr->scheme = static_cast<uint32_t>(scheme_type);
-          } break;
-          case X_URL_COMPONENTS::Username: {
-            uint32_t username_ptr_out = url_components_ptr->user_name_ptr;
-            uint32_t username_length_out = url_components_ptr->user_name_length;
-
-            const bool component_result = ProcessComponent(
-                result_ptr, username_ptr_out, username_length_out, length);
-
-            url_components_ptr->user_name_length = username_length_out;
-
-            if (component_result) {
-              if (!url_components_ptr->user_name_ptr) {
-                url_components_ptr->user_name_ptr = username_ptr_out;
-              }
-            } else {
-              insufficient_buffer = true;
-            }
-          } break;
-          case X_URL_COMPONENTS::Password: {
-            uint32_t password_ptr_out = url_components_ptr->password_ptr;
-            uint32_t password_length_out = url_components_ptr->password_length;
-
-            const bool component_result = ProcessComponent(
-                result_ptr, password_ptr_out, password_length_out, length);
-
-            url_components_ptr->password_length = password_length_out;
-
-            if (component_result) {
-              if (!url_components_ptr->password_ptr) {
-                url_components_ptr->password_ptr = password_ptr_out;
-              }
-            } else {
-              insufficient_buffer = true;
-            }
-          } break;
-          case X_URL_COMPONENTS::Host: {
-            uint32_t host_ptr_out = url_components_ptr->host_name_ptr;
-            uint32_t host_length_out = url_components_ptr->host_name_length;
-
-            const bool component_result = ProcessComponent(
-                result_ptr, host_ptr_out, host_length_out, length);
-
-            url_components_ptr->host_name_length = host_length_out;
-
-            if (component_result) {
-              if (!url_components_ptr->host_name_ptr) {
-                url_components_ptr->host_name_ptr = host_ptr_out;
-              }
-            } else {
-              insufficient_buffer = true;
-            }
-          } break;
-          case X_URL_COMPONENTS::Port: {
-            const char* port_str_ptr =
-                kernel_memory()->TranslateVirtual<char*>(result_ptr);
-
-            std::string port_str = std::string(port_str_ptr, length);
-
-            const uint16_t port =
-                xe::string_util::from_string<uint16_t>(port_str);
-
-            url_components_ptr->port = port;
-          } break;
-          case X_URL_COMPONENTS::Path: {
-            uint32_t path_ptr_out = url_components_ptr->url_path_ptr;
-            uint32_t path_length_out = url_components_ptr->url_path_length;
-
-            const bool component_result = ProcessComponent(
-                result_ptr, path_ptr_out, path_length_out, length);
-
-            url_components_ptr->url_path_length = path_length_out;
-
-            if (component_result) {
-              if (!url_components_ptr->url_path_ptr) {
-                url_components_ptr->url_path_ptr = path_ptr_out;
-              }
-            } else {
-              insufficient_buffer = true;
-            }
-          } break;
-          case X_URL_COMPONENTS::Query: {
-            uint32_t extra_ptr_out = url_components_ptr->extra_info_ptr;
-            uint32_t extra_length_out = url_components_ptr->extra_info_length;
-
-            const bool component_result = ProcessComponent(
-                result_ptr, extra_ptr_out, extra_length_out, length);
-
-            url_components_ptr->extra_info_length = extra_length_out;
-
-            if (component_result) {
-              if (!url_components_ptr->extra_info_ptr) {
-                url_components_ptr->extra_info_ptr = extra_ptr_out;
-              }
-            } else {
-              insufficient_buffer = true;
-            }
-          } break;
-        }
-      }
-    }
-  } else {
-    XThread::SetLastError(X_ERROR_INVALID_PARAMETER);
-    result = false;
-  }
-
-  // Return after processing so the component length is set
-  if (insufficient_buffer) {
-    XThread::SetLastError(X_ERROR_INSUFFICIENT_BUFFER);
-    result = false;
-  }
-
-  return result;
-}
-DECLARE_XAM_EXPORT1(NetDll_XHttpCrackUrl, kNetworking, kImplemented);
-
-dword_result_t NetDll_XHttpDoWork_entry(dword_t caller, dword_t handle,
-                                        dword_t unk) {
-  XThread::SetLastError(X_ERROR_SUCCESS);
-
-  return 0;
-}
-DECLARE_XAM_EXPORT1(NetDll_XHttpDoWork, kNetworking, kStub);
-
-dword_result_t NetDll_XHttpOpenRequest_entry(
-    dword_t caller, dword_t connect_handle, lpstring_t verb, lpstring_t path,
-    lpstring_t version, lpstring_t referrer, lpstring_t reserved,
-    dword_t flag) {
-  std::string http_verb = "";
-  std::string object_name = "";
-
-  if (verb) {
-    http_verb = *verb;
-  }
-
-  if (path) {
-    object_name = *path;
-  }
-
-  XELOGI("OpenRequest: {} {}", http_verb, object_name);
-
-  // Return invalid handle (not NULL)
-  return 1;
-}
-DECLARE_XAM_EXPORT1(NetDll_XHttpOpenRequest, kNetworking, kStub);
-
-dword_result_t NetDll_XHttpSetStatusCallback_entry(dword_t caller,
-                                                   dword_t handle,
-                                                   lpdword_t callback_ptr,
-                                                   dword_t flags, dword_t unk) {
-  return 1;
-}
-DECLARE_XAM_EXPORT1(NetDll_XHttpSetStatusCallback, kNetworking, kStub);
-
-dword_result_t NetDll_XHttpSendRequest_entry(dword_t caller, dword_t hrequest,
-                                             lpstring_t headers,
-                                             dword_t hlength, lpvoid_t unkn1,
-                                             dword_t unkn2, dword_t unk3,
-                                             dword_t unk4) {
-  std::string request_headers = "";
-
-  if (headers) {
-    request_headers = *headers;
-  }
-
-  XELOGI("Headers {}", request_headers);
-  return false;
-}
-DECLARE_XAM_EXPORT1(NetDll_XHttpSendRequest, kNetworking, kStub);
-
-dword_result_t NetDll_XHttpConnect_entry(dword_t caller, dword_t hSession,
-                                         lpstring_t host, dword_t port,
-                                         dword_t flags) {
-  // XThread::SetLastError(XHTTP_ERROR_CONNECTION_ERROR);
-  return 0;
-}
-DECLARE_XAM_EXPORT1(NetDll_XHttpConnect, kNetworking, kStub);
 
 dword_result_t NetDll_inet_addr_entry(lpstring_t addr_ptr) {
   if (!addr_ptr) {
@@ -2697,6 +2369,165 @@ dword_result_t XamBackgroundDownloadItemGetHistoryStatus_entry(
   return X_ERROR_NOT_FOUND;
 }
 DECLARE_XAM_EXPORT1(XamBackgroundDownloadItemGetHistoryStatus, kMisc, kStub);
+
+#pragma region XHTTP
+
+dword_result_t NetDll_XHttpStartup_entry(dword_t caller, dword_t reserved,
+                                         dword_t reserved_ptr) {
+  return xhttp::Startup(caller);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpStartup, kNetworking, kImplemented);
+
+void NetDll_XHttpShutdown_entry(dword_t caller) { xhttp::Shutdown(caller); }
+DECLARE_XAM_EXPORT1(NetDll_XHttpShutdown, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpOpen_entry(dword_t caller, lpstring_t user_agent,
+                                      dword_t access_type,
+                                      lpstring_t proxy_name,
+                                      lpstring_t proxy_bypass, dword_t flags) {
+  return xhttp::Open(caller, user_agent ? user_agent.value() : std::string(),
+                     access_type,
+                     proxy_name ? proxy_name.value() : std::string(),
+                     proxy_bypass ? true : false, flags);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpOpen, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpCloseHandle_entry(dword_t caller, dword_t handle) {
+  return xhttp::CloseHandle(handle);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpCloseHandle, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpCrackUrl_entry(
+    dword_t caller, lpstring_t url_ptr, dword_t url_length, dword_t flags,
+    pointer_t<XHTTP_URL_COMPONENTS> url_components_ptr) {
+  return xhttp::CrackUrl(url_ptr ? url_ptr.value() : std::string(),
+                         url_ptr.guest_address(), url_length, flags,
+                         url_components_ptr);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpCrackUrl, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpCrackUrlW_entry(
+    dword_t caller, lpu16string_t url_ptr, dword_t url_length, dword_t flags,
+    pointer_t<XHTTP_URL_COMPONENTS> url_components_ptr) {
+  return xhttp::CrackUrlW(url_ptr ? url_ptr.value() : std::u16string(),
+                          url_ptr.guest_address(), url_length, flags,
+                          url_components_ptr);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpCrackUrlW, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpDoWork_entry(dword_t caller, dword_t hSession,
+                                        dword_t wait_ms) {
+  return xhttp::DoWork(hSession, wait_ms);
+}
+DECLARE_XAM_EXPORT2(NetDll_XHttpDoWork, kNetworking, kImplemented,
+                    kHighFrequency);
+
+dword_result_t NetDll_XHttpSetOption_entry(dword_t caller, dword_t handle,
+                                           dword_t option, lpvoid_t buffer,
+                                           dword_t buffer_length) {
+  return xhttp::SetOption(handle, option, buffer.as<const void*>(),
+                          buffer_length);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpSetOption, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpQueryOption_entry(dword_t caller, dword_t handle,
+                                             dword_t option, lpvoid_t buffer,
+                                             lpdword_t buffer_length) {
+  return xhttp::QueryOption(handle, option, buffer.as<void*>(), buffer_length);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpQueryOption, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpOpenRequest_entry(
+    dword_t caller, dword_t connect_handle, lpstring_t verb, lpstring_t path,
+    lpstring_t version, lpstring_t referrer, lpstring_t reserved,
+    dword_t flag) {
+  return xhttp::OpenRequest(connect_handle, verb ? verb.value() : std::string(),
+                            path ? path.value() : std::string(),
+                            version ? version.value() : std::string(),
+                            referrer ? referrer.value() : std::string(), flag);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpOpenRequest, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpSetStatusCallback_entry(dword_t caller,
+                                                   dword_t handle,
+                                                   dword_t callback,
+                                                   dword_t flags, dword_t unk) {
+  return xhttp::SetStatusCallback(handle, callback, flags);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpSetStatusCallback, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpSendRequest_entry(dword_t caller, dword_t hrequest,
+                                             lpstring_t headers,
+                                             dword_t hlength, lpvoid_t optional,
+                                             dword_t optional_length,
+                                             dword_t total_length,
+                                             dword_t context) {
+  return xhttp::SendRequest(hrequest, headers, hlength, optional,
+                            optional_length, total_length, context);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpSendRequest, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpWriteData_entry(dword_t caller, dword_t hrequest,
+                                           lpvoid_t buffer,
+                                           dword_t bytes_to_write,
+                                           lpdword_t bytes_written_ptr) {
+  // bytes_written_ptr is ignored, the count comes with the status callback.
+
+  return xhttp::WriteData(hrequest, buffer.as<const void*>(), bytes_to_write);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpWriteData, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpReceiveResponse_entry(dword_t caller,
+                                                 dword_t hrequest,
+                                                 dword_t reserved) {
+  return xhttp::ReceiveResponse(hrequest);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpReceiveResponse, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpQueryHeaders_entry(dword_t caller, dword_t hrequest,
+                                              dword_t info_level,
+                                              lpstring_t name, lpvoid_t buffer,
+                                              lpdword_t buffer_length_ptr,
+                                              lpdword_t index_ptr) {
+  return xhttp::QueryHeaders(hrequest, info_level, name, buffer.as<uint8_t*>(),
+                             buffer_length_ptr, index_ptr);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpQueryHeaders, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpReadData_entry(dword_t caller, dword_t hrequest,
+                                          lpvoid_t buffer,
+                                          dword_t bytes_to_read,
+                                          lpdword_t bytes_read_ptr) {
+  // bytes_read_ptr is ignored, the count comes with the status callback.
+
+  return xhttp::ReadData(hrequest, buffer.as<void*>(), buffer.guest_address(),
+                         bytes_to_read);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpReadData, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpConnect_entry(dword_t caller, dword_t hSession,
+                                         lpstring_t host, dword_t port,
+                                         dword_t flags) {
+  return xhttp::Connect(hSession, host ? host.value() : std::string(),
+                        static_cast<uint16_t>(port), flags);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpConnect, kNetworking, kImplemented);
+
+dword_result_t NetDll_XHttpOpenRequestUsingMemory_entry(
+    dword_t caller, dword_t connect_handle, lpstring_t verb, lpstring_t path,
+    lpstring_t version, lpstring_t referrer, lpstring_t reserved,
+    lpvoid_t memory, dword_t memory_size, dword_t flags) {
+  return xhttp::OpenRequestUsingMemory(
+      connect_handle, verb ? verb.value() : std::string(),
+      path ? path.value() : std::string(),
+      version ? version.value() : std::string(),
+      referrer ? referrer.value() : std::string(), memory.guest_address(),
+      memory_size, flags);
+}
+DECLARE_XAM_EXPORT1(NetDll_XHttpOpenRequestUsingMemory, kNetworking,
+                    kImplemented);
+
+#pragma endregion
 
 // Remove completed UPnP actions
 void CleanupUPnPActions() {

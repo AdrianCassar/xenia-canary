@@ -19,8 +19,6 @@ DECLARE_bool(auto_check_updates);
 
 DECLARE_bool(bind_interface);
 
-DECLARE_bool(xhttp);
-
 DECLARE_bool(upnp);
 
 DECLARE_bool(discord);
@@ -244,10 +242,6 @@ void NetplaySettingsDialog::OnDraw(ImGuiIO& io) {
       ActivateDiscordState(discord_);
     }
 
-    if (ImGui::Checkbox("XHTTP", &xhttp_)) {
-      xlive_api->SetXHttp(xhttp_);
-    }
-
     ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSizeConstraints(ImVec2(225, 90), ImVec2(225, 90));
     if (ImGui::BeginPopupModal("Remove API Address", nullptr,
@@ -432,7 +426,6 @@ void xe::app::NetplaySettingsDialog::UpdateSelectedNetworkModeIndex() {
 }
 
 void xe::app::NetplaySettingsDialog::InitializeCheckboxSettings() {
-  xhttp_ = cvars::xhttp;
   auto_check_for_updates_ = cvars::auto_check_updates;
   discord_ = cvars::discord;
   bind_interface_ = cvars::bind_interface;

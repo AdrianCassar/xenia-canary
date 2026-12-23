@@ -42,6 +42,24 @@ CURLcode SetCurlCABundle(CURL* curl) {
 #endif
 }
 
+std::string GetUrlPart(const std::string& url, CURLUPart part,
+                       unsigned int set_flags) {
+  CURLU* handle = curl_url();
+  char* value = nullptr;
+  std::string result;
+
+  if (curl_url_set(handle, CURLUPART_URL, url.c_str(), set_flags) ==
+          CURLUE_OK &&
+      curl_url_get(handle, part, &value, 0) == CURLUE_OK) {
+    result = value;
+  }
+
+  curl_free(value);
+  curl_url_cleanup(handle);
+
+  return result;
+}
+
 }  // namespace util
 }  // namespace kernel
 }  // namespace xe
