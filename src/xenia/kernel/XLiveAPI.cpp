@@ -400,7 +400,7 @@ void XLiveAPI::Init() {
   }
 
   // Delete sessions on start-up.
-  DeleteAllSessions();
+  DeleteAllSessionsByMac();
 }
 
 NETWORK_MODE XLiveAPI::RefreshNetworkMode(bool lan_limit) {
@@ -1593,16 +1593,6 @@ void XLiveAPI::DeleteSessionsAsync(const std::vector<uint64_t>& session_ids) {
       }
     }
   });
-}
-
-void XLiveAPI::DeleteAllSessions() {
-  const std::string endpoint = BuildEndpoint(fmt::format("DeleteSessions"));
-
-  std::unique_ptr<HTTPResponseObjectJSON> response = Delete(endpoint);
-
-  if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
-    XELOGE("Failed to delete all sessions");
-  }
 }
 
 void XLiveAPI::XSessionCreate(uint64_t sessionId, XGI_SESSION_CREATE* data) {

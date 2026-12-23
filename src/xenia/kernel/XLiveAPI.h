@@ -188,8 +188,6 @@ class XLiveAPI {
 
   void DeleteSessionsAsync(const std::vector<uint64_t>& session_ids);
 
-  void DeleteAllSessions();
-
   void XSessionCreate(uint64_t sessionId, XGI_SESSION_CREATE* data);
 
   SessionObjectJSON XSessionGet(uint64_t sessionId);
