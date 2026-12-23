@@ -194,7 +194,10 @@ class UserData {
       return kMaxUserDataSize;
     }
 
-    return std::min(static_cast<uint32_t>(get_max_size(id)), provided_size);
+    // Setting IDs include their max size, property IDs don't.
+    const uint32_t max_size = get_max_size(id);
+
+    return std::min(max_size ? max_size : kMaxUserDataSize, provided_size);
   }
 
   size_t get_data_size() const {
