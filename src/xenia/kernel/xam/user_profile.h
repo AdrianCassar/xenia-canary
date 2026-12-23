@@ -197,25 +197,36 @@ class UserProfile {
   XSESSION_LOCAL_DETAILS GetDiscordInviteSessionDetails() const;
 
   void AddOwnedSession(object_ref<XSession> owned_session) {
-    const auto& session_obj_ref =
-        std::find_if(owned_sessions_.cbegin(), owned_sessions_.cend(),
-                     [owned_session](object_ref<XSession> object) {
-                       return object->handle() == owned_session->handle();
-                     });
+    {
+      std::lock_guard lock(owned_sessions_mutex_);
 
-    if (session_obj_ref != owned_sessions_.cend()) {
-      return;
+      const auto& session_obj_ref =
+          std::find_if(owned_sessions_.cbegin(), owned_sessions_.cend(),
+                       [owned_session](object_ref<XSession> object) {
+                         return object->handle() == owned_session->handle();
+                       });
+
+      if (session_obj_ref != owned_sessions_.cend()) {
+        return;
+      }
+
+      owned_sessions_.push_back(owned_session);
     }
 
     owned_session->RetainHandle();
-    owned_sessions_.push_back(owned_session);
   };
 
   void RemoveOwnedSession(object_ref<XSession> owned_session) {
-    const bool erased = std::erase_if(
-        owned_sessions_, [owned_session](object_ref<XSession> object) {
-          return object->handle() == owned_session->handle();
-        });
+    bool erased = false;
+
+    {
+      std::lock_guard lock(owned_sessions_mutex_);
+
+      erased = std::erase_if(
+          owned_sessions_, [owned_session](object_ref<XSession> object) {
+            return object->handle() == owned_session->handle();
+          });
+    }
 
     if (erased) {
       owned_session->ReleaseHandle();
@@ -223,6 +234,7 @@ class UserProfile {
   };
 
   std::vector<object_ref<XSession>> GetOwnedSessions() {
+    std::lock_guard lock(owned_sessions_mutex_);
     return owned_sessions_;
   };
 
@@ -241,6 +253,7 @@ class UserProfile {
 
   X_INVITE_INFO self_invite = {};
   std::vector<object_ref<XSession>> owned_sessions_;
+  std::mutex owned_sessions_mutex_;
   std::unique_ptr<xe::threading::PeriodicCallback> periodic_maintenance_task_;
 
   GpdInfoProfile dashboard_gpd_;
