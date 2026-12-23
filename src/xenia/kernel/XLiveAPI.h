@@ -136,6 +136,9 @@ class XLiveAPI {
 
   std::unique_ptr<HTTPResponseObjectJSON> RegisterPlayer(const uint64_t xuid);
 
+  // Registers the profiles that were signed in before connecting.
+  void RegisterPlayers();
+
   const std::map<uint64_t, std::string> DeleteMyProfiles();
 
   std::unique_ptr<PlayerObjectJSON> FindPlayer(std::string ip);

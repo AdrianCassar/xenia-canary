@@ -332,6 +332,11 @@ bool XLiveAPI::SelectNetworkMode(uint32_t mode) {
 
   RefreshNetworkMode(lan_limit);
 
+  // The server may have been unreachable when they signed in.
+  if (IsConnectedToServer()) {
+    RegisterPlayers();
+  }
+
   const bool switched_mode = cvars::network_mode == mode;
 
   if (switched_mode) {
@@ -384,16 +389,12 @@ void XLiveAPI::Init() {
   // Download ports mappings before initializing UPnP.
   DownloadPortMappings();
 
-  // TODO(Adrian):
-  // Netplay doesn't support multiple local profiles too well.
-  // Only register user index 0 on backend for now to reduce issues.
+  RegisterPlayers();
+
   const uint32_t user_index = 0;
   const auto profile = kernel_state()->xam_state()->GetUserProfile(user_index);
 
   if (profile) {
-    std::unique_ptr<HTTPResponseObjectJSON> register_responce =
-        RegisterPlayer(profile->xuid());
-
     // Add dummy friends here so we can use the title_id.
     kernel_state()->friends_manager()->AddDummyFriends(profile->xuid(),
                                                        dummy_friends_count_);
@@ -994,6 +995,30 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::RegisterPlayer(
   }
 
   return response;
+}
+
+void XLiveAPI::RegisterPlayers() {
+  const auto xam_state = kernel_state()->xam_state();
+
+  // Keeps the profile signed in until it's registered.
+  const auto lock = xam_state->user_tracker()->PausePeriodicMaintenance();
+
+  // TODO(Adrian):
+  // Netplay doesn't support multiple local profiles too well.
+  // Only register user index 0 on backend for now to reduce issues.
+  const uint32_t user_index = 0;
+  const auto profile = xam_state->GetUserProfile(user_index);
+
+  if (!profile) {
+    return;
+  }
+
+  RegisterPlayer(profile->xuid());
+
+  // Registering clears it, and it's otherwise only sent when it changes.
+  if (!profile->GetPresenceString().empty()) {
+    SetPresence({profile->xuid()});
+  }
 }
 
 const std::map<uint64_t, std::string> XLiveAPI::DeleteMyProfiles() {
