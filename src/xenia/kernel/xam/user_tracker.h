@@ -191,7 +191,6 @@ class UserTracker {
   std::set<uint64_t> tracked_xuids_;
 
   const std::chrono::seconds periodic_maintenance_interval_ = 5s;
-  std::atomic<bool> backend_avalability_ = false;
 
   std::mutex periodic_maintenance_mutex_;
   std::mutex periodic_maintenance_thread_mutex_;

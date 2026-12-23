@@ -1798,49 +1798,44 @@ void UserTracker::MaintainConnection(size_t iteration_count) {
   // Check heartbeat every 10s.
   const auto heartbeat_modulo = 10s / periodic_maintenance_interval_;
 
-  if (iteration_count == 0) {
-    backend_avalability_ = xbox_live_api->Heartbeat();
+  if (iteration_count % heartbeat_modulo) {
+    return;
   }
 
-  if (!(iteration_count % heartbeat_modulo)) {
-    if (xbox_live_api->Heartbeat()) {
-      // Refresh connection.
-      if (!xbox_live_api->IsConnectedToServer() && !backend_avalability_) {
-        if (xbox_live_api->SelectNetworkMode(cvars::network_mode)) {
-          if (LoggedInToLive()) {
-            new xe::ui::HostNotificationWindow(
-                kernel_state()->emulator()->imgui_drawer(),
-                "Connected to Xbox Live", "Xbox Live", 0);
-          } else {
-            new xe::ui::HostNotificationWindow(
-                kernel_state()->emulator()->imgui_drawer(),
-                "Xbox Live is now available", "Xbox Live", 0);
-          }
-        }
+  const bool is_available = xbox_live_api->Heartbeat();
 
-        backend_avalability_ = true;
-      }
-    } else {
-      if (xbox_live_api->IsConnectedToServer() && backend_avalability_) {
-        const NETWORK_MODE current_mode =
-            static_cast<NETWORK_MODE>(cvars::network_mode);
+  if (is_available == xbox_live_api->IsConnectedToServer()) {
+    return;
+  }
 
-        if (xbox_live_api->SelectNetworkMode(NETWORK_MODE::LAN)) {
-          if (current_mode == NETWORK_MODE::XBOXLIVE) {
-            new xe::ui::HostNotificationWindow(
-                kernel_state()->emulator()->imgui_drawer(),
-                "Disconnected from Xbox Live", "Xbox Live", 0);
-          } else {
-            new xe::ui::HostNotificationWindow(
-                kernel_state()->emulator()->imgui_drawer(),
-                "Xbox Live is unavailable", "Xbox Live", 0);
-          }
+  std::string message;
 
-          backend_avalability_ = false;
-        }
-      }
+  if (is_available) {
+    // Refresh connection.
+    if (!xbox_live_api->SelectNetworkMode(cvars::network_mode)) {
+      return;
     }
+
+    message = LoggedInToLive() ? "Connected to Xbox Live"
+                               : "Xbox Live is now available";
+  } else {
+    const bool was_logged_in = LoggedInToLive();
+
+    if (!xbox_live_api->SelectNetworkMode(NETWORK_MODE::LAN)) {
+      return;
+    }
+
+    message = was_logged_in ? "Disconnected from Xbox Live"
+                            : "Xbox Live is unavailable";
   }
+
+  const Emulator* emulator = kernel_state()->emulator();
+  xe::ui::ImGuiDrawer* imgui_drawer = emulator->imgui_drawer();
+
+  emulator->display_window()->app_context().CallInUIThread([imgui_drawer,
+                                                            message]() {
+    new xe::ui::HostNotificationWindow(imgui_drawer, message, "Xbox Live", 0);
+  });
 }
 
 void UserTracker::MaintainUser(UserProfile* user, uint32_t user_index) {
