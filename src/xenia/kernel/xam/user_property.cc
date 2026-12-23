@@ -33,6 +33,11 @@ Property::Property(uint32_t property_id, uint32_t value_size,
   property_id_.value = property_id;
 }
 
+Property::Property(uint32_t property_id, const X_USER_DATA& user_data)
+    : UserData(get_type(property_id), get_guest_value(property_id, user_data)) {
+  property_id_.value = property_id;
+}
+
 Property::Property(const uint8_t* serialized_data, size_t data_size)
     : UserData(std::span<const uint8_t>(serialized_data, data_size)) {
   property_id_.value = *reinterpret_cast<const uint32_t*>(serialized_data);

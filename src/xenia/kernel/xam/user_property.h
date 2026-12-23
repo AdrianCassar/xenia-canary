@@ -53,6 +53,9 @@ class Property : public UserData {
   Property(uint32_t property_id, UserDataTypes property_data);
   // Ctor used while guest is creating property.
   Property(uint32_t property_id, uint32_t value_size, uint8_t* value_ptr);
+  // Ctor used for guest search properties, strings and binary are read from
+  // the guest pointer.
+  Property(uint32_t property_id, const X_USER_DATA& user_data);
   // Ctor used for deserialization
   Property(const uint8_t* serialized_data, size_t data_size);
   Property(std::span<const uint8_t> serialized_data);

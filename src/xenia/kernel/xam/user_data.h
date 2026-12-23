@@ -201,6 +201,10 @@ class UserData {
     return sizeof(X_USER_DATA) + extended_data_.size();
   }
 
+  // Raw guest value, limited to the same size as when it's set by the guest.
+  static std::span<const uint8_t> get_guest_value(uint32_t id,
+                                                  const X_USER_DATA& user_data);
+
   // Settings specific
   static size_t get_data_size(uint32_t id, const X_USER_DATA* user_data) {
     if (requires_additional_data(id)) {

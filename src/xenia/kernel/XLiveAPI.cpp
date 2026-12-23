@@ -1211,10 +1211,9 @@ const std::vector<std::unique_ptr<SessionObjectJSON>> XLiveAPI::SessionSearch(
     property_filters.push_back(context);
   }
 
-  for (auto& guest_property : guest_properties) {
-    const xam::Property property(
-        guest_property.property_id.get(), sizeof(xam::X_USER_DATA),
-        reinterpret_cast<uint8_t*>(&guest_property.data.data));
+  for (const auto& guest_property : guest_properties) {
+    const xam::Property property(guest_property.property_id.get(),
+                                 guest_property.data);
 
     property_filters.push_back(property);
   }

@@ -15,6 +15,24 @@ namespace xe {
 namespace kernel {
 namespace xam {
 
+std::span<const uint8_t> UserData::get_guest_value(
+    uint32_t id, const X_USER_DATA& user_data) {
+  if (!requires_additional_data(id)) {
+    return {reinterpret_cast<const uint8_t*>(&user_data.data),
+            get_valid_data_size(id, 0)};
+  }
+
+  const uint32_t size = user_data.data.binary.size;
+  const uint32_t ptr = user_data.data.binary.ptr;
+
+  if (!size || !ptr) {
+    return {};
+  }
+
+  return {kernel_memory()->TranslateVirtual<const uint8_t*>(ptr),
+          get_valid_data_size(id, size)};
+}
+
 UserData::UserData(const UserData& user_data) {
   data_ = user_data.data_;
   extended_data_ = user_data.extended_data_;
