@@ -1865,10 +1865,9 @@ void UserTracker::PeriodicMaintenance(uint64_t xuid, size_t iteration_count) {
       // the backend.
       // 2. Check session is created so we have a valid session id and ensure
       // session is already created on backend before updating properties.
-      // 3. Check if session has live features we don't want to POST properties
-      // for offline session.
-      if (session->IsHost() && session->IsCreated() &&
-          session->IsXboxLiveSession()) {
+      // 3. Check session is on the backend, we don't want to POST properties
+      // for offline or stats only sessions.
+      if (session->IsBackendHost() && session->IsCreated()) {
         if (send_session_heartbeat) {
           xbox_live_api->SessionHeartbeat(session->GetSessionID(),
                                           user->GetOnlineXUID());

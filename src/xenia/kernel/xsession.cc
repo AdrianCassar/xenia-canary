@@ -81,7 +81,7 @@ X_RESULT XSession::CreateSession(uint32_t user_index, uint8_t public_slots,
   // Set early so utility functions can check flags
   local_details_.Flags = flags;
 
-  // 58410889
+  // Peggle
   // If a session requires online features but we're offline then we must fail.
   // e.g. Trying to create a SINGLEPLAYER_WITH_STATS session while not connected
   // to live.
@@ -114,38 +114,47 @@ X_RESULT XSession::CreateSession(uint32_t user_index, uint8_t public_slots,
       kernel_state_->memory()->TranslateVirtual<XSESSION_INFO*>(
           session_info_ptr);
 
-  GenerateIdentityExchangeKey(&SessionInfo_ptr->keyExchangeKey);
   PrintSessionType((SessionFlags)flags);
 
   xe::be<uint64_t>* Nonce_ptr =
       kernel_state_->memory()->TranslateVirtual<xe::be<uint64_t>*>(nonce_ptr);
 
-  // CSGO only uses STATS flag to create a session to POST stats pre round.
-  // Minecraft and Portal 2 use flags HOST + STATS.
+  // A backend session isn't needed to POST stats, these flags don't create one:
+  // - STATS: CSGO, pre round
+  // - HOST | STATS: Minecraft and Portal 2
+  // - SINGLEPLAYER_WITH_STATS: Hexic
+  // - PRESENCE | STATS | INVITES_DISABLED | JOIN_VIA_PRESENCE_DISABLED:
+  //   Frogger and TRON
   //
-  // Hexic creates a session with SINGLEPLAYER_WITH_STATS (without HOST bit)
-  // with contexts
+  // Sessions with neither HOST nor PEER_NETWORK are local only, they have no ID
+  // or key. The session info and nonce passed in are left untouched.
   //
-  // Create presence sessions?
-  // - Create when joining a session
-  // - Explicitly create a presence session (Frogger & TRON without HOST bit)
-  // Based on Presence flag set?
+  // PRESENCE doesn't create another session, joining a session with it sets the
+  // session ID in the user's presence.
 
-  // 584107FB expects offline session creation by specifying 0 (a session
-  // without Xbox Live features) to succeed while offline for local multiplayer.
+  // Jetpac Refuelled expects offline session creation by specifying 0 (a
+  // session without Xbox Live features) to succeed while offline for local
+  // multiplayer.
   //
-  // 58410889 expects SINGLEPLAYER_WITH_STATS session creation failure while
+  // Peggle expects SINGLEPLAYER_WITH_STATS session creation failure while
   // offline.
 
-  if (flags == STATS) {
-    CreateStatsSession(SessionInfo_ptr, Nonce_ptr, user_index, public_slots,
-                       private_slots, flags);
-  } else if (HasSessionFlag((SessionFlags)flags, HOST) ||
-             flags == SINGLEPLAYER_WITH_STATS || IsOfflineSession()) {
-    CreateHostSession(SessionInfo_ptr, Nonce_ptr, user_index, public_slots,
-                      private_slots, flags);
+  if (IsLocalOnlySession()) {
+    XELOGI("Creating local only session");
+
+    session_id_ = 0;
+    local_details_.sessionInfo = {};
   } else {
-    JoinExistingSession(SessionInfo_ptr);
+    GenerateIdentityExchangeKey(&SessionInfo_ptr->keyExchangeKey);
+
+    if (HasSessionFlag(static_cast<SessionFlags>(flags), HOST)) {
+      CreateHostSession(SessionInfo_ptr, Nonce_ptr, user_index, public_slots,
+                        private_slots, flags);
+    } else {
+      JoinExistingSession(SessionInfo_ptr);
+    }
+
+    local_details_.sessionInfo = *SessionInfo_ptr;
   }
 
   local_details_.GameType =
@@ -159,7 +168,6 @@ X_RESULT XSession::CreateSession(uint32_t user_index, uint8_t public_slots,
   local_details_.ActualMemberCount = 0;
   local_details_.ReturnedMemberCount = 0;
   local_details_.eState = XSESSION_STATE::LOBBY;
-  local_details_.sessionInfo = *SessionInfo_ptr;
   local_details_.xnkidArbitration = XNKID{};
   local_details_.SessionMembers_ptr = 0;
 
@@ -176,14 +184,12 @@ X_RESULT XSession::CreateHostSession(XSESSION_INFO* session_info,
                                      uint8_t private_slots, uint32_t flags) {
   state_ |= STATE_FLAGS_HOST;
 
-  if (HasSessionFlag(static_cast<SessionFlags>(flags), HOST)) {
-    local_details_.UserIndexHost = user_index;
+  local_details_.UserIndexHost = user_index;
 
-    std::random_device rd;
-    std::uniform_int_distribution<uint64_t> dist(0, -1);
-    *nonce_ptr = dist(rd);
-    local_details_.Nonce = *nonce_ptr;
-  }
+  std::random_device rd;
+  std::uniform_int_distribution<uint64_t> dist(0, -1);
+  *nonce_ptr = dist(rd);
+  local_details_.Nonce = *nonce_ptr;
 
   if (!cvars::upnp) {
     XELOGI("Hosting while UPnP is disabled!");
@@ -198,13 +204,7 @@ X_RESULT XSession::CreateHostSession(XSESSION_INFO* session_info,
   const uint64_t systemlink_id =
       kernel_state()->GetXboxLiveAPI()->GetSystemlinkID();
 
-  if (IsOfflineSession()) {
-    XELOGI("Creating an offline session");
-
-    // what session ID mask should be used here?
-    session_id_ = GenerateSessionId(XNKID_SYSTEM_LINK);
-
-  } else if (IsSystemlinkSession()) {
+  if (IsSystemlinkSession()) {
     XELOGI("Creating systemlink session");
 
     // If XNetRegisterKey did not register key then we must register it here
@@ -214,7 +214,7 @@ X_RESULT XSession::CreateHostSession(XSESSION_INFO* session_info,
       session_id_ = GenerateSessionId(XNKID_SYSTEM_LINK);
       kernel_state()->GetXboxLiveAPI()->SetSystemlinkID(session_id_);
     }
-  } else if (IsXboxLiveSession()) {
+  } else if (IsBackendHost()) {
     XELOGI("Creating xbox live session");
     session_id_ = GenerateSessionId(XNKID_ONLINE_PEER);
 
@@ -223,7 +223,8 @@ X_RESULT XSession::CreateHostSession(XSESSION_INFO* session_info,
     kernel_state()->GetXboxLiveAPI()->XSessionCreate(session_id_,
                                                      &session_data);
   } else {
-    assert_always();
+    XELOGI("Creating stats session");
+    session_id_ = GenerateSessionId(XNKID_SYSTEM_LINK);
   }
 
   XELOGI("Created session {:016X}", session_id_);
@@ -234,14 +235,6 @@ X_RESULT XSession::CreateHostSession(XSESSION_INFO* session_info,
   XLiveAPI::IpGetConsoleXnAddr(&session_info->hostAddress);
 
   return X_ERROR_SUCCESS;
-}
-
-X_RESULT XSession::CreateStatsSession(XSESSION_INFO* session_info,
-                                      xe::be<uint64_t>* nonce_ptr,
-                                      uint8_t user_index, uint8_t public_slots,
-                                      uint8_t private_slots, uint32_t flags) {
-  return CreateHostSession(session_info, nonce_ptr, user_index, public_slots,
-                           private_slots, flags);
 }
 
 X_RESULT XSession::JoinExistingSession(XSESSION_INFO* session_info) {
@@ -285,7 +278,7 @@ X_RESULT XSession::DeleteSession(XGI_SESSION_STATE* state) {
 
   state_ |= STATE_FLAGS_DELETED;
 
-  if (IsHost() && IsXboxLiveSession()) {
+  if (IsBackendHost()) {
     kernel_state()->GetXboxLiveAPI()->DeleteSession(session_id_);
   }
 
@@ -461,11 +454,11 @@ X_RESULT XSession::JoinSession(XGI_SESSION_MANAGE* data) {
   const uint64_t session_id = session_id_;
   const auto xbox_live_api = kernel_state()->GetXboxLiveAPI();
 
-  if (!members.empty() && IsHost() && IsXboxLiveSession()) {
+  if (!members.empty() && IsBackendHost()) {
     kernel_state()->Dispatch([xbox_live_api, session_id, members]() {
       xbox_live_api->SessionJoinRemote(session_id, members);
     });
-  } else if (!members.empty() && !IsOfflineSession()) {
+  } else if (!members.empty() && local_details_.Flags & PEER_NETWORK) {
     // To improve XNetInAddrToXnAddr stability each members session id
     // must match host. This is a workaround and should be fixed properly.
     //
@@ -605,7 +598,7 @@ X_RESULT XSession::LeaveSession(XGI_SESSION_MANAGE* data) {
   local_details_.ActualMemberCount = GetMembersCount();
   local_details_.ReturnedMemberCount = GetMembersCount();
 
-  if (!xuids.empty() && IsHost() && IsXboxLiveSession()) {
+  if (!xuids.empty() && IsBackendHost()) {
     const uint64_t session_id = session_id_;
     const auto xbox_live_api = kernel_state()->GetXboxLiveAPI();
 
@@ -692,7 +685,7 @@ X_RESULT XSession::ModifySession(XGI_SESSION_MODIFY* data) {
   PrintSessionType(static_cast<SessionFlags>(local_details_.Flags.get()));
   PrintSessionDetails();
 
-  if (IsHost() && IsXboxLiveSession()) {
+  if (IsBackendHost()) {
     XGI_SESSION_MODIFY modify = *data;
     modify.flags = local_details_.Flags;
     modify.maxPrivateSlots = local_details_.MaxPrivateSlots;

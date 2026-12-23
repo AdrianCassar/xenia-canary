@@ -255,9 +255,8 @@ std::optional<object_ref<XSession>> UserProfile::FindValidInviteSession() {
   object_ref<XSession> valid_session = nullptr;
 
   for (const auto& session : GetOwnedSessions()) {
-    if (session->IsHost() && session->IsCreated() &&
-        session->IsXboxLiveSession() && session->IsInvitesEnabled() &&
-        session->GetMembersCount()) {
+    if (session->IsBackendHost() && session->IsCreated() &&
+        session->IsInvitesEnabled() && session->GetMembersCount()) {
       if (session->IsJoinInProgressEnabled()) {
         valid_session = session;
       } else if (!session->IsSessionStarted() || session->IsSessionEnded()) {

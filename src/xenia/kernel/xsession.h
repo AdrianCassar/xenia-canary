@@ -58,8 +58,17 @@ enum SessionFlags {
 
 inline bool IsOfflineSession(const SessionFlags flags) { return !flags; }
 
+inline bool IsLocalOnlySession(const SessionFlags flags) {
+  return !(flags & (HOST | PEER_NETWORK));
+}
+
 inline bool IsXboxLiveSession(const SessionFlags flags) {
   return !IsOfflineSession(flags) && flags & SessionFlags::LIVE_FEATURES;
+}
+
+inline bool RequiresBackendSession(const SessionFlags flags) {
+  return IsXboxLiveSession(flags) &&
+         flags & (PRESENCE | MATCHMAKING | ARBITRATION | PEER_NETWORK);
 }
 
 inline bool RequiresLiveLogon(const SessionFlags flags) {
@@ -150,8 +159,8 @@ class XSession : public XObject {
                                   uint32_t search_results_ptr,
                                   uint32_t results_buffer_size);
 
-  bool IsOfflineSession() const {
-    return kernel::IsOfflineSession(
+  bool IsLocalOnlySession() const {
+    return kernel::IsLocalOnlySession(
         static_cast<SessionFlags>(local_details_.Flags.get()));
   }
 
@@ -197,6 +206,11 @@ class XSession : public XObject {
 
   const bool IsHost() const {
     return (state_ & STATE_FLAGS_HOST) == STATE_FLAGS_HOST;
+  }
+
+  bool IsBackendHost() const {
+    return IsHost() && RequiresBackendSession(static_cast<SessionFlags>(
+                           local_details_.Flags.get()));
   }
 
   const bool IsMigrted() const {
@@ -251,10 +265,6 @@ class XSession : public XObject {
                              xe::be<uint64_t>* nonce_ptr, uint8_t user_index,
                              uint8_t public_slots, uint8_t private_slots,
                              uint32_t flags);
-  X_RESULT CreateStatsSession(XSESSION_INFO* session_info,
-                              xe::be<uint64_t>* nonce_ptr, uint8_t user_index,
-                              uint8_t public_slots, uint8_t private_slots,
-                              uint32_t flags);
   X_RESULT JoinExistingSession(XSESSION_INFO* session_info);
 
   const bool HasSessionFlag(SessionFlags flags,

@@ -259,8 +259,8 @@ void XamState::OnTitleTerminated() const {
 
   for (const auto& session :
        kernel_state_->object_table()->GetObjectsByType<XSession>()) {
-    if (session->IsCreated() && session->IsHost() &&
-        session->IsXboxLiveSession() && !session->IsDeleted()) {
+    if (session->IsCreated() && session->IsBackendHost() &&
+        !session->IsDeleted()) {
       hosted_session_ids.push_back(session->GetSessionID());
     }
   }
