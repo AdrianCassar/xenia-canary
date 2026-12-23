@@ -820,6 +820,8 @@ dword_result_t NetDll_XNetInAddrToXnAddr_entry(dword_t caller, dword_t in_addr,
     XELOGI("Resolving XnAddr via LOOPBACK!");
   }
 
+  XNADDR address = {};
+
   // 4E4D07D1
   const std::optional<::in_addr> interface_addr = GetBoundInterfaceAddress();
   const bool bound_interface =
@@ -830,19 +832,24 @@ dword_result_t NetDll_XNetInAddrToXnAddr_entry(dword_t caller, dword_t in_addr,
   }
 
   if (in_addr == LOOPBACK || bound_interface || in_addr == BROADCAST) {
-    XLiveAPI::IpGetConsoleXnAddr(xn_addr);
+    XLiveAPI::IpGetConsoleXnAddr(&address);
+
+    if (xn_addr) {
+      *xn_addr = address;
+    }
+
     return X_ERROR_SUCCESS;
   } else {
-    xn_addr->ina.s_addr = ntohl(in_addr);
-    xn_addr->inaOnline.s_addr = ntohl(in_addr);
-    xn_addr->wPortOnline = kernel_state()->GetXboxLiveAPI()->GetPlayerPort();
-    xn_addr->abOnline.platform_type = PLATFORM_TYPE::Xbox360;
+    address.ina.s_addr = ntohl(in_addr);
+    address.inaOnline.s_addr = ntohl(in_addr);
+    address.wPortOnline = kernel_state()->GetXboxLiveAPI()->GetPlayerPort();
+    address.abOnline.platform_type = PLATFORM_TYPE::Xbox360;
   }
 
   const uint64_t cached_session_id =
       kernel_state()->GetXboxLiveAPI()->GetSystemlinkID();
 
-  const uint32_t online_ip = xn_addr->inaOnline.s_addr;
+  const uint32_t online_ip = address.inaOnline.s_addr;
 
   // Lookups return 0 when not cached.
   auto get_cached = [](const std::map<uint32_t, uint64_t>& cache,
@@ -855,7 +862,7 @@ dword_result_t NetDll_XNetInAddrToXnAddr_entry(dword_t caller, dword_t in_addr,
   // Find cached online IP?
   if (!get_cached(XLiveAPI::macAddressCache, online_ip)) {
     const auto player = kernel_state()->GetXboxLiveAPI()->FindPlayer(
-        ip_to_string(xn_addr->inaOnline));
+        ip_to_string(address.inaOnline));
 
     std::lock_guard lock(XLiveAPI::xnaddrCacheMutex);
 
@@ -884,7 +891,11 @@ dword_result_t NetDll_XNetInAddrToXnAddr_entry(dword_t caller, dword_t in_addr,
   const MacAddress mac =
       MacAddress(get_cached(XLiveAPI::macAddressCache, online_ip));
 
-  std::memcpy(xn_addr->abEnet, mac.raw(), MacAddress::MacAddressSize);
+  std::memcpy(address.abEnet, mac.raw(), MacAddress::MacAddressSize);
+
+  if (xn_addr) {
+    *xn_addr = address;
+  }
 
   if (xid_ptr != nullptr) {
     XNKID* sessionId_ptr = kernel_memory()->TranslateVirtual<XNKID*>(xid_ptr);
