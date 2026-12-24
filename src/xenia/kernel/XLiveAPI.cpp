@@ -309,6 +309,9 @@ bool XLiveAPI::SelectNetworkMode(uint32_t mode) {
     return true;
   }
 
+  const auto profile_manager = kernel_state()->xam_state()->profile_manager();
+  const bool was_live = cvars::network_mode == NETWORK_MODE::XBOXLIVE;
+
   if (mode == NETWORK_MODE::OFFLINE) {
     cvars::network_mode = mode;
 
@@ -317,6 +320,10 @@ bool XLiveAPI::SelectNetworkMode(uint32_t mode) {
     initialized_ = InitState::Failed;
     online_ip_ = {};
     ResetTitleState();
+
+    if (was_live) {
+      profile_manager->BroadcastSignInChanged();
+    }
 
     BroadcastNetworkStatus();
 
@@ -340,6 +347,10 @@ bool XLiveAPI::SelectNetworkMode(uint32_t mode) {
   const bool switched_mode = cvars::network_mode == mode;
 
   if (switched_mode) {
+    if (was_live != (mode == NETWORK_MODE::XBOXLIVE)) {
+      profile_manager->BroadcastSignInChanged();
+    }
+
     BroadcastNetworkStatus();
   }
 

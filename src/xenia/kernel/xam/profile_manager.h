@@ -121,6 +121,8 @@ class ProfileManager {
   void Logout(const uint8_t user_index, bool notify = true);
   void LoginMultiple(const std::map<uint8_t, uint64_t>& profiles);
 
+  void BroadcastSignInChanged() const;
+
   bool LoadAccount(const uint64_t xuid);
 
   void ReloadProfiles();

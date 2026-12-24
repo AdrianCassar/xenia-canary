@@ -436,6 +436,18 @@ void ProfileManager::LoginMultiple(
                                        slots_mask);
 }
 
+void ProfileManager::BroadcastSignInChanged() const {
+  uint32_t signed_in_users = 0;
+
+  {
+    const auto maintenance_lock = user_tracker_->PausePeriodicMaintenance();
+    signed_in_users = GetUsedUserSlots().to_ulong();
+  }
+
+  kernel_state_->BroadcastNotification(kXNotificationSystemSignInChanged,
+                                       signed_in_users);
+}
+
 std::vector<uint64_t> ProfileManager::FindProfiles() const {
   // Info: Profile directory name is also it's offline xuid
   std::vector<uint64_t> profiles_xuids;
