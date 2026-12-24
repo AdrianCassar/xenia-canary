@@ -137,18 +137,18 @@ dword_result_t NetDll_XNetCleanup_entry(dword_t caller) {
 DECLARE_XAM_EXPORT1(NetDll_XNetCleanup, kNetworking, kStub);
 
 dword_result_t XNetLogonGetMachineID_entry(lpqword_t machine_id_ptr) {
-  *machine_id_ptr = GetLocalMachineId(GetConsoleMacAddress());
+  if (!kernel_state()->xam_state()->user_tracker()->LoggedInToLive()) {
+    *machine_id_ptr = 0;
+    return X_ONLINE_E_LOGON_NOT_LOGGED_ON;
+  }
 
-  // if (XLiveAPI::GetInitState() != XLiveAPI::InitState::Success) {
-  //   *machine_id_ptr = 0;
-  //   return X_ERROR_LOGON_NOT_LOGGED_ON;
-  // }
+  *machine_id_ptr = GetLocalMachineId(GetConsoleMacAddress());
 
   return X_STATUS_SUCCESS;
 }
 DECLARE_XAM_EXPORT1(XNetLogonGetMachineID, kNetworking, kImplemented);
 
-dword_result_t XNetLogonGetTitleID_entry(dword_t caller, lpvoid_t params) {
+dword_result_t XNetLogonGetTitleID_entry(dword_t service_id) {
   return kernel_state()->title_id();
 }
 DECLARE_XAM_EXPORT1(XNetLogonGetTitleID, kNetworking, kImplemented);
@@ -159,7 +159,13 @@ dword_result_t NetDll_XnpLogonGetStatus_entry(
     security_gateway_ptr.Zero();
   }
 
-  return X_STATUS_SUCCESS;
+  if (reason) {
+    *reason = XNP_LOGON_REASON_NONE;
+  }
+
+  return kernel_state()->xam_state()->user_tracker()->LoggedInToLive()
+             ? XNP_LOGON_STATUS_CONNECTED
+             : XNP_LOGON_STATUS_IDLE;
 }
 DECLARE_XAM_EXPORT1(NetDll_XnpLogonGetStatus, kNetworking, kStub);
 
