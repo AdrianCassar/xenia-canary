@@ -87,16 +87,6 @@ void PresenceManager::UpdateXboxLiveLocalUsersPresence(
   kernel_state_->GetXboxLiveAPI()->SetPresence(xuids);
 }
 
-bool PresenceManager::UpdatePresence(const uint64_t xuid) const {
-  bool updated = UpdateLocalPresence(xuid);
-
-  if (updated) {
-    UpdateXboxLiveLocalUsersPresence({xuid});
-  }
-
-  return updated;
-}
-
 bool PresenceManager::UpdateLocalPresence(const uint64_t xuid) const {
   bool updated = false;
 
@@ -198,12 +188,6 @@ std::optional<X_ONLINE_PRESENCE> PresenceManager::GetSubscription(
 }
 
 void PresenceManager::Initialize(const uint32_t max_subscriptions) {
-  // We're suppose to allocate memory for max subscriptions.
-  // However we're simply using a map in profile to manage subscriptions.
-
-  const uint32_t alloc_buffer_size =
-      max_subscriptions * sizeof(X_ONLINE_PRESENCE);
-
   max_subscriptions_ = max_subscriptions;
   initialized_ = true;
 }
@@ -362,16 +346,6 @@ bool PresenceManager::IsPresenceOutOfSync(
   }
 
   return sync_state;
-}
-
-std::unique_ptr<FriendsPresenceObjectJSON>
-PresenceManager::GetLivePresenceFriends(const uint64_t xuid) const {
-  return GetFriendsPresence(xuid, friends_manager_->GetFriendsXUIDs(xuid));
-}
-
-std::unique_ptr<FriendsPresenceObjectJSON>
-PresenceManager::GetLivePresenceSubscribers(const uint64_t xuid) const {
-  return GetFriendsPresence(xuid, GetSubscribedXUIDs(xuid));
 }
 
 std::unique_ptr<FriendsPresenceObjectJSON> PresenceManager::GetLivePresence(

@@ -86,8 +86,6 @@ class PresenceManager {
 
   bool IsPresenceStringUpdateAvailable(const uint64_t xuid) const;
 
-  bool UpdatePresence(const uint64_t xuid) const;
-
   bool UpdateLocalPresence(const uint64_t xuid) const;
 
   bool UpdateSubscription(const uint64_t xuid,
@@ -116,12 +114,6 @@ class PresenceManager {
 
   bool IsPresenceOutOfSync(
       uint64_t xuid, std::vector<FriendPresenceObjectJSON> subscribers) const;
-
-  std::unique_ptr<FriendsPresenceObjectJSON> GetLivePresenceFriends(
-      const uint64_t xuid) const;
-
-  std::unique_ptr<FriendsPresenceObjectJSON> GetLivePresenceSubscribers(
-      const uint64_t xuid) const;
 
   std::unique_ptr<FriendsPresenceObjectJSON> GetLivePresence(
       const uint64_t xuid) const;

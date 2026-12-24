@@ -81,27 +81,6 @@ bool MuteListManager::QueryMuteListUser(const uint64_t xuid,
   return FindMuteListUser(xuid, remote_talker);
 }
 
-void MuteListManager::ResetMuteList(const uint64_t xuid) const {
-  const auto user = profile_manager_->GetProfileAny(xuid);
-  if (!user) {
-    return;
-  }
-
-  std::lock_guard<std::mutex> lock(user->mute_list_mutex_);
-
-  user->mute_list_.clear();
-}
-
-void MuteListManager::RebuildMuteList(const uint64_t xuid) const {
-  const auto user = profile_manager_->GetProfileAny(xuid);
-  if (!user) {
-    return;
-  }
-
-  // TODO(Adrian):
-  // Rebuild the mute list from the backend.
-}
-
 bool MuteListManager::FindMuteListUser(uint64_t xuid,
                                        const uint64_t remote_xuid) const {
   const auto user = profile_manager_->GetProfileAny(xuid);

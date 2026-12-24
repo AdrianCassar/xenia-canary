@@ -47,10 +47,6 @@ class MuteListManager {
   bool QueryMuteListUser(const uint64_t xuid,
                          const uint64_t remote_talker) const;
 
-  void ResetMuteList(const uint64_t xuid) const;
-
-  void RebuildMuteList(const uint64_t xuid) const;
-
   bool FindMuteListUser(uint64_t xuid, const uint64_t remote_xuid) const;
 
   KernelState* kernel_state_;

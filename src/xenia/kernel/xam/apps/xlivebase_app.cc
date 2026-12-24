@@ -1159,7 +1159,7 @@ X_HRESULT XLiveBaseApp::XUserMuteListAdd(uint32_t buffer_ptr) {
     return X_ONLINE_E_LOGON_NOT_LOGGED_ON;
   }
 
-  bool muted = kernel_state_->xam_state()->friends_manager()->AddMuteListUser(
+  kernel_state_->xam_state()->friends_manager()->AddMuteListUser(
       user_profile->xuid(), remote_player_ptr->remote_xuid.get());
 
   return X_E_SUCCESS;
@@ -1184,9 +1184,8 @@ X_HRESULT XLiveBaseApp::XUserMuteListRemove(uint32_t buffer_ptr) {
     return X_ONLINE_E_LOGON_NOT_LOGGED_ON;
   }
 
-  bool unmuted =
-      kernel_state_->xam_state()->friends_manager()->RemoveMuteListUser(
-          user_profile->xuid(), remote_player_ptr->remote_xuid.get());
+  kernel_state_->xam_state()->friends_manager()->RemoveMuteListUser(
+      user_profile->xuid(), remote_player_ptr->remote_xuid.get());
 
   return X_E_SUCCESS;
 }
