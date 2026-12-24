@@ -871,7 +871,7 @@ void XLiveAPI::DownloadPortMappings() {
   std::unique_ptr<HTTPResponseObjectJSON> response = Get(endpoint);
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
-    assert_always();
+    XELOGE("DownloadPortMappings error message: {}", response->Message());
     return;
   }
 
@@ -998,7 +998,7 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::RegisterPlayer(
   response = Post(endpoint, player_register);
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
-    assert_always();
+    XELOGE("RegisterPlayer error message: {}", response->Message());
     return response;
   }
 
@@ -1080,7 +1080,6 @@ std::unique_ptr<PlayerObjectJSON> XLiveAPI::FindPlayer(std::string ip) {
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("FindPlayers error message: {}", response->Message());
-    assert_always();
 
     return player;
   }
@@ -1114,7 +1113,7 @@ void XLiveAPI::QoSPost(uint64_t sessionId, uint8_t* qosData, size_t qosLength) {
       Post(endpoint, qosData, qosLength);
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
-    assert_always();
+    XELOGE("QoSPost error message: {}", response->Message());
     return;
   }
 
@@ -1132,7 +1131,6 @@ response_data XLiveAPI::QoSGet(uint64_t sessionId) {
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK &&
       response->StatusCode() != HTTP_STATUS_CODE::HTTP_NO_CONTENT) {
     XELOGE("QoSGet error message: {}", response->Message());
-    assert_always();
 
     return response->RawResponse();
   }
@@ -1164,7 +1162,6 @@ void XLiveAPI::SessionModify(uint64_t sessionId,
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("Modify error message: {}", response->Message());
-    assert_always();
 
     return;
   }
@@ -1187,7 +1184,6 @@ std::vector<std::unique_ptr<SessionObjectJSON>> XLiveAPI::GetTitleSessions(
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
     XELOGE("GetTitleSessions error message: {}", response->Message());
-    assert_always();
 
     return sessions;
   }
@@ -1302,7 +1298,6 @@ const std::vector<std::unique_ptr<SessionObjectJSON>> XLiveAPI::SessionSearch(
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("SessionSearch error message: {}", response->Message());
-    assert_always();
 
     return sessions;
   }
@@ -1344,7 +1339,6 @@ const std::unique_ptr<SessionObjectJSON> XLiveAPI::SessionDetails(
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
     XELOGE("SessionDetails error message: {}", response->Message());
-    assert_always();
 
     return session;
   }
@@ -1397,8 +1391,6 @@ std::unique_ptr<SessionObjectJSON> XLiveAPI::XSessionMigration(
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("XSessionMigration error message: {}", response->Message());
 
-    assert_always();
-
     if (response->StatusCode() == HTTP_STATUS_CODE::HTTP_NOT_FOUND) {
       XELOGE("Cannot migrate session {:016X} not found.", sessionId);
     }
@@ -1426,7 +1418,6 @@ std::unique_ptr<ArbitrationObjectJSON> XLiveAPI::XSessionArbitration(
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
     XELOGE("XSessionArbitration error message: {}", response->Message());
-    assert_always();
 
     return arbitration;
   }
@@ -1459,7 +1450,6 @@ bool XLiveAPI::SessionFlushStats(uint64_t sessionId,
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("{} error message: {}", __func__, response->Message());
-    // assert_always();
 
     return false;
   }
@@ -1576,7 +1566,6 @@ void XLiveAPI::DeleteSession(uint64_t sessionId) {
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
     XELOGE("Failed to delete session {:08X}", sessionId);
     XELOGE("DeleteSession error message: {}", response->Message());
-    // assert_always();
   }
 
   clearXnaddrCache();
@@ -1706,7 +1695,6 @@ void XLiveAPI::XSessionCreate(uint64_t sessionId, XGI_SESSION_CREATE* data) {
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("XSessionCreate error message: {}", response->Message());
-    assert_always();
 
     return;
   }
@@ -1816,7 +1804,6 @@ bool XLiveAPI::SessionPropertiesSet(uint64_t session_id, uint64_t xuid) {
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("SessionPropertiesAdd error message: {}", response->Message());
-    assert_always();
     return false;
   }
 
@@ -1834,7 +1821,6 @@ const std::vector<xam::Property> XLiveAPI::SessionPropertiesGet(
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
     XELOGE("SessionPropertiesGet error message: {}", response->Message());
-    assert_always();
 
     return {};
   }
@@ -1855,7 +1841,6 @@ SessionObjectJSON XLiveAPI::XSessionGet(uint64_t sessionId) {
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
     XELOGE("XSessionGet error message: {}", response->Message());
-    assert_always();
 
     return *session;
   }
@@ -1881,7 +1866,6 @@ std::vector<X_TITLE_SERVER> XLiveAPI::GetServers() {
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
     XELOGE("GetServers error message: {}", response->Message());
-    assert_always();
 
     return xlsp_servers_;
   }
@@ -1971,7 +1955,6 @@ std::unique_ptr<ServicesObjectJSON> XLiveAPI::GetServices() {
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
     XELOGE("GetServices error message: {}", response->Message());
-    assert_always();
 
     return services;
   }
@@ -2050,7 +2033,6 @@ void XLiveAPI::SessionJoinRemote(uint64_t sessionId,
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("SessionJoinRemote error message: {}", response->Message());
-    assert_always();
   }
 }
 
@@ -2084,7 +2066,6 @@ void XLiveAPI::SessionLeaveRemote(uint64_t sessionId,
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("SessionLeaveRemote error message: {}", response->Message());
-    assert_always();
   }
 }
 
@@ -2117,7 +2098,6 @@ void XLiveAPI::SessionPreJoin(uint64_t sessionId,
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("SessionPreJoin error message: {}", response->Message());
-    assert_always();
   }
 }
 
@@ -2196,7 +2176,6 @@ bool XLiveAPI::XStorageDelete(std::string server_path) {
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
     XELOGE("XStorageDelete: {}", response->Message());
-    assert_always();
 
     return false;
   }
@@ -2214,7 +2193,6 @@ std::vector<uint8_t> XLiveAPI::XStorageDownload(std::string server_path) {
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK &&
       response->StatusCode() != HTTP_STATUS_CODE::HTTP_NO_CONTENT) {
     XELOGE("XStorageDownload: {}", response->Message());
-    assert_always();
 
     return buffer;
   }
@@ -2241,7 +2219,6 @@ X_STORAGE_UPLOAD_RESULT XLiveAPI::XStorageUpload(std::string server_path,
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("XStorageUpload: {}", response->Message());
-    assert_always();
 
     return result;
   }
@@ -2298,8 +2275,6 @@ XLiveAPI::XStorageEnumerate(std::string server_path, uint32_t max_items) {
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("XStorageEnumerate: {}", response->Message());
 
-    assert_always();
-
     enumeration_result.first = std::move(enumerate_xstorage);
     enumeration_result.second = false;
 
@@ -2335,7 +2310,6 @@ std::unique_ptr<FindUsersObjectJSON> XLiveAPI::GetFindUsers(
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("GetFindUsers error message: {}", response->Message());
-    assert_always();
 
     return find_users;
   }
@@ -2387,7 +2361,6 @@ void XLiveAPI::SetPresence(std::set<uint64_t> xuids) {
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("SetPresence error message: {}", response->Message());
-    assert_always();
   }
 }
 
@@ -2429,7 +2402,6 @@ bool XLiveAPI::SetUsersSettings(user_settingids_map settings) {
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("{} error message: {}", __func__, response->Message());
-    assert_always();
 
     return false;
   }
@@ -2455,7 +2427,6 @@ user_settings_map XLiveAPI::GetUsersSettings(user_settingids_map settings) {
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("{} error message: {}", __func__, response->Message());
-    // assert_always();
 
     return {};
   }
@@ -2528,7 +2499,6 @@ TitleGamerpicsObjectJSON XLiveAPI::GetTitleGamerpic(uint32_t title_id) {
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
     XELOGE("{} error message: {}", __func__, response->Message());
-    // assert_always();
 
     return {};
   }
@@ -2544,7 +2514,6 @@ std::set<uint32_t> XLiveAPI::GetSupportedGamerpicTitles() {
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
     XELOGE("{} error message: {}", __func__, response->Message());
-    // assert_always();
 
     return {};
   }
