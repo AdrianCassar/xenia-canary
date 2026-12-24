@@ -754,6 +754,15 @@ ChangelogInfo Updater::GetChangelogBetweenCommits(
     return changelog_info;
   }
 
+  // GitHub lists no commits when head is older, so compare the other way.
+  if (commit_messages.status == "behind") {
+    changelog_info =
+        GetChangelogBetweenCommits(head_commit, base_commit, cancel_flag);
+    changelog_info.messages.status = commit_messages.status;
+
+    return changelog_info;
+  }
+
   std::reverse(commit_messages.messages.begin(),
                commit_messages.messages.end());
 
