@@ -10,6 +10,7 @@
 #ifndef XENIA_KERNEL_XAM_USER_TRACKER_H_
 #define XENIA_KERNEL_XAM_USER_TRACKER_H_
 
+#include <atomic>
 #include <chrono>
 #include <mutex>
 #include <set>
@@ -82,6 +83,8 @@ class UserTracker {
   [[nodiscard]] std::unique_lock<std::mutex> PausePeriodicMaintenance() {
     return std::unique_lock(periodic_maintenance_mutex_);
   }
+
+  void ResetFailedHeartbeats() { failed_heartbeats_ = 0; }
 
   // Context
   void UpdateContext(uint64_t xuid, uint32_t id, uint32_t value);
@@ -191,6 +194,8 @@ class UserTracker {
   std::set<uint64_t> tracked_xuids_;
 
   const std::chrono::seconds periodic_maintenance_interval_ = 5s;
+
+  std::atomic<uint32_t> failed_heartbeats_ = 0;
 
   std::mutex periodic_maintenance_mutex_;
   std::mutex periodic_maintenance_thread_mutex_;

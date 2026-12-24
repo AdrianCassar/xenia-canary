@@ -1803,22 +1803,34 @@ void UserTracker::MaintainConnection(size_t iteration_count) {
   }
 
   const bool is_available = xbox_live_api->Heartbeat();
-
-  if (is_available == xbox_live_api->IsConnectedToServer()) {
-    return;
-  }
+  const bool is_connected = xbox_live_api->IsConnectedToServer();
 
   std::string message;
 
   if (is_available) {
+    failed_heartbeats_ = 0;
+
+    if (is_connected && !xbox_live_api->LostXboxLive()) {
+      return;
+    }
+
     // Refresh connection.
-    if (!xbox_live_api->SelectNetworkMode(cvars::network_mode)) {
+    const uint32_t network_mode = xbox_live_api->LostXboxLive()
+                                      ? NETWORK_MODE::XBOXLIVE
+                                      : cvars::network_mode;
+
+    if (!xbox_live_api->SelectNetworkMode(network_mode)) {
       return;
     }
 
     message = LoggedInToLive() ? "Connected to Xbox Live"
                                : "Xbox Live is now available";
   } else {
+    // A single failure can be a brief interruption.
+    if (!is_connected || ++failed_heartbeats_ < 2) {
+      return;
+    }
+
     const bool was_logged_in = LoggedInToLive();
 
     if (!xbox_live_api->SelectNetworkMode(NETWORK_MODE::LAN)) {

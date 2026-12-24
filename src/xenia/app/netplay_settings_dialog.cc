@@ -429,6 +429,11 @@ void xe::app::NetplaySettingsDialog::UpdateSelectedAPIItem() {
 
 void xe::app::NetplaySettingsDialog::UpdateSelectedNetworkModeIndex() {
   selected_network_mode_index_ = cvars::network_mode;
+
+  // Lets the user pick Systemlink to stay on it.
+  if (emulator_window_->emulator()->GetXboxLiveAPI()->LostXboxLive()) {
+    selected_network_mode_index_ = kernel::NETWORK_MODE::XBOXLIVE;
+  }
 }
 
 void xe::app::NetplaySettingsDialog::InitializeCheckboxSettings() {

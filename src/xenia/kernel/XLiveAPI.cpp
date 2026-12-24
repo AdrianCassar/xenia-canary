@@ -300,7 +300,8 @@ void XLiveAPI::BroadcastNetworkStatus() const {
   }
 }
 
-void XLiveAPI::SetNetworkMode(uint32_t mode) const {
+void XLiveAPI::SetNetworkMode(uint32_t mode) {
+  lost_xbox_live_ = false;
   OVERRIDE_int32(network_mode, mode);
 }
 
@@ -311,6 +312,8 @@ bool XLiveAPI::SelectNetworkMode(uint32_t mode) {
 
   const auto profile_manager = kernel_state()->xam_state()->profile_manager();
   const bool was_live = cvars::network_mode == NETWORK_MODE::XBOXLIVE;
+
+  kernel_state()->xam_state()->user_tracker()->ResetFailedHeartbeats();
 
   if (mode == NETWORK_MODE::OFFLINE) {
     cvars::network_mode = mode;
@@ -462,6 +465,11 @@ NETWORK_MODE XLiveAPI::RefreshNetworkMode(bool lan_limit) {
     initialized_ = InitState::Failed;
   }
 
+  if (cvars::network_mode == NETWORK_MODE::XBOXLIVE &&
+      (lan_limit || !IsConnectedToServer())) {
+    lost_xbox_live_ = true;
+  }
+
   if (!IsConnectedToServer()) {
     // Assign online ip as local ip to ensure XNADDR is not 0 for systemlink
     // online_ip_ = local_ip_;
@@ -478,10 +486,13 @@ NETWORK_MODE XLiveAPI::RefreshNetworkMode(bool lan_limit) {
     cvars::network_mode = NETWORK_MODE::LAN;
   } else {
     cvars::network_mode = NETWORK_MODE::XBOXLIVE;
+    lost_xbox_live_ = false;
   }
 
   return static_cast<NETWORK_MODE>(cvars::network_mode);
 }
+
+bool XLiveAPI::LostXboxLive() const { return lost_xbox_live_; }
 
 XLiveAPI::InitState XLiveAPI::GetInitState() const { return initialized_; }
 
