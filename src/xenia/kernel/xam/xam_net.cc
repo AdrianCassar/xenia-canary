@@ -1079,8 +1079,8 @@ dword_result_t NetDll_XNetQosServiceLookup_entry(dword_t caller, dword_t flags,
       return;
     }
 
-    qos->info[0].probes_xmit = 8;
-    qos->info[0].probes_recv = 8;
+    qos->info[0].probes_xmit = 24;
+    qos->info[0].probes_recv = 24;
     qos->info[0].data_len = 0;
     qos->info[0].data_ptr = 0;
     qos->info[0].rtt_min_in_msecs = 10;
@@ -1096,8 +1096,8 @@ dword_result_t NetDll_XNetQosServiceLookup_entry(dword_t caller, dword_t flags,
 
     qos->count_pending = 0;
 
-    // If COMPLETE, TARGET_CONTACTED or PARTIAL_COMPLETE flag is set then set
-    // event.
+    // The event is set when the service is contacted, and when the lookup is
+    // partially or fully complete.
     xboxkrnl::xeNtSetEvent(event_handle, nullptr);
   };
 
@@ -1350,7 +1350,8 @@ dword_result_t NetDll_XNetQosLookup_entry(
       }
 
       // 415607DD and 415607D4 expect probes count, otherwise spams lookup.
-      qos_info.probes_xmit = probes_count.value();
+      // The request for data counts as a probe.
+      qos_info.probes_xmit = std::max(probes_count.value(), 1u);
       qos_info.probes_recv = probes_count.value();
       qos_info.rtt_min_in_msecs = 10;
       qos_info.rtt_med_in_msecs = 10;
@@ -1369,7 +1370,7 @@ dword_result_t NetDll_XNetQosLookup_entry(
       return;
     }
 
-    // If COMPLETE or TARGET_CONTACTED flag is then set event.
+    // The event is set when a target is contacted or its lookup is complete.
     if (qos->count > 0) {
       xboxkrnl::xeNtSetEvent(event_handle, nullptr);
     }
