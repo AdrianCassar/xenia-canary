@@ -81,11 +81,17 @@ void Update_XNetStartupParams(XNetStartupParams& dest,
   }
 }
 
-bool IsXNetInitialized() { return initialized_xnet_; }
+bool IsXNetInitialized() {
+  return xnet_reference_count_ || winsock_reference_count_;
+}
 
 dword_result_t NetDll_XNetStartup_entry(dword_t caller,
                                         pointer_t<XNetStartupParams> params) {
-  if (initialized_xnet_) {
+  const bool was_initialized = IsXNetInitialized();
+
+  xnet_reference_count_++;
+
+  if (was_initialized) {
     return X_ERROR_SUCCESS;
   }
 
@@ -111,8 +117,6 @@ dword_result_t NetDll_XNetStartup_entry(dword_t caller,
     }
   }
 
-  initialized_xnet_ = true;
-
   return X_ERROR_SUCCESS;
 }
 DECLARE_XAM_EXPORT1(NetDll_XNetStartup, kNetworking, kImplemented);
@@ -126,15 +130,15 @@ dword_result_t NetDll_XNetStartupEx_entry(dword_t caller,
 DECLARE_XAM_EXPORT1(NetDll_XNetStartupEx, kNetworking, kImplemented);
 
 dword_result_t NetDll_XNetCleanup_entry(dword_t caller) {
-  if (!initialized_xnet_) {
+  if (!xnet_reference_count_) {
     return X_WSA_ERROR::X_WSANOTINITIALISED;
   }
 
-  initialized_xnet_ = false;
+  --xnet_reference_count_;
 
   return X_ERROR_SUCCESS;
 }
-DECLARE_XAM_EXPORT1(NetDll_XNetCleanup, kNetworking, kStub);
+DECLARE_XAM_EXPORT1(NetDll_XNetCleanup, kNetworking, kImplemented);
 
 dword_result_t XNetLogonGetMachineID_entry(lpqword_t machine_id_ptr) {
   if (!kernel_state()->xam_state()->user_tracker()->LoggedInToLive()) {
@@ -328,9 +332,7 @@ dword_result_t NetDll_WSAStartup_entry(dword_t caller, word_t version,
 #endif
   }
 
-  // WSAStartup implicitly calls XNetStartup.
   winsock_reference_count_++;
-  initialized_xnet_ = true;
 
   return ret;
 }
@@ -2733,7 +2735,7 @@ void ResetXNetState() {
     xauth_title_buffer_ptr_ = 0;
   }
 
-  initialized_xnet_ = false;
+  xnet_reference_count_ = 0;
   winsock_reference_count_ = 0;
   xnet_startup_params = {};
   XSocket::ResetTraffic();

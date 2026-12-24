@@ -315,7 +315,8 @@ namespace kernel {
 constexpr uint16_t XNET_SYSTEMLINK_PORT = 3074;
 
 namespace xam {
-// Whether the title has started XNet with XNetStartup.
+// XNetStartup and WSAStartup both start XNet, and it stays on until both are
+// cleaned up.
 bool IsXNetInitialized();
 void ResetXNetState();
 }  // namespace xam
