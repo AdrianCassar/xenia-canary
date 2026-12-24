@@ -216,7 +216,10 @@ X_HRESULT XgiApp::HandleMessage(uint32_t message, uint32_t buffer_ptr,
         return X_E_FAIL;
       }
 
-      return session->MigrateHost(data);
+      const auto result = session->MigrateHost(data);
+      kernel_state()->GetXboxLiveAPI()->clearXnaddrCache();
+
+      return result;
     }
     case 0x000B0021: {
       assert_true(!buffer_length ||

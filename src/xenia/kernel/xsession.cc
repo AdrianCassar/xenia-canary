@@ -796,38 +796,53 @@ X_RESULT XSession::MigrateHost(XGI_SESSION_MIGRATE* data) {
       kernel_state_->memory()->TranslateVirtual<XSESSION_INFO*>(
           data->session_info_ptr);
 
-  const auto upnp = kernel_state()->emulator()->GetUPnP();
-
-  if (upnp && !upnp->IsActive()) {
-    XELOGI("Migrating without UPnP");
-    // return X_E_FAIL;
-  }
-
-  const auto result =
-      kernel_state()->GetXboxLiveAPI()->XSessionMigration(session_id_, data);
-
-  if (!result->SessionID_UInt()) {
-    XELOGI("Session Migration Failed");
-
-    // Returning X_E_FAIL will cause 5454082B to restart
-    return X_E_FAIL;
-  }
-
-  if (data->user_index == XUserIndexNone) {
-    XELOGI("Session migration we are not host.");
+  if (data->user_index >= XUserMaxUserCount) {
+    state_ &= ~STATE_FLAGS_HOST;
+    local_details_.Flags = local_details_.Flags & ~HOST;
   } else {
+    const auto profile =
+        kernel_state()->xam_state()->GetUserProfile(data->user_index);
+
+    if (!profile) {
+      return X_E_INVALIDARG;
+    }
+
+    if (!profile->IsSignedInToLive()) {
+      return X_ONLINE_E_SESSION_NOT_LOGGED_ON;
+    }
+
+    if (IsHost() && local_details_.UserIndexHost == data->user_index) {
+      return X_ERROR_SUCCESS;
+    }
+
+    const auto upnp = kernel_state()->emulator()->GetUPnP();
+
+    if (upnp && !upnp->IsActive()) {
+      XELOGI("Migrating without UPnP");
+    }
+
+    const auto result =
+        kernel_state()->GetXboxLiveAPI()->XSessionMigration(session_id_, data);
+
+    if (!result->SessionID_UInt()) {
+      XELOGI("Session Migration Failed");
+
+      return X_ONLINE_E_SESSION_NOT_FOUND;
+    }
+
     XELOGI("Session migration we are new host.");
     state_ |= STATE_FLAGS_HOST;
+    local_details_.Flags = local_details_.Flags | HOST;
+
+    memset(SessionInfo_ptr, 0, sizeof(XSESSION_INFO));
+
+    Uint64toXNKID(result->SessionID_UInt(), &SessionInfo_ptr->sessionID);
+    XLiveAPI::IpGetConsoleXnAddr(&SessionInfo_ptr->hostAddress);
+    GenerateIdentityExchangeKey(&SessionInfo_ptr->keyExchangeKey);
   }
 
-  memset(SessionInfo_ptr, 0, sizeof(XSESSION_INFO));
-
-  Uint64toXNKID(result->SessionID_UInt(), &SessionInfo_ptr->sessionID);
-  XLiveAPI::IpGetConsoleXnAddr(&SessionInfo_ptr->hostAddress);
-  GenerateIdentityExchangeKey(&SessionInfo_ptr->keyExchangeKey);
-
   // Update session id to migrated session id
-  session_id_ = result->SessionID_UInt();
+  session_id_ = XNKIDtoUint64(&SessionInfo_ptr->sessionID);
 
   state_ |= STATE_FLAGS_MIGRATED;
 
