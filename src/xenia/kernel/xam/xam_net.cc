@@ -345,22 +345,47 @@ dword_result_t NetDll_WSAStartupEx_entry(dword_t caller, word_t version,
 }
 DECLARE_XAM_EXPORT1(NetDll_WSAStartupEx, kNetworking, kImplemented);
 
+static int CloseSocket(XSocket* socket) {
+  const auto upnp = kernel_state()->emulator()->GetUPnP();
+
+  if (upnp) {
+    CleanupUPnPActions();
+
+    if (socket->is_bound()) {
+      auto remove_port = upnp->RemovePortAsync(socket->bound_port(),
+                                               socket->GetUPnPProtocol());
+      upnp_actions_.push_back(std::move(remove_port));
+    }
+  }
+
+  // Release the handle on failure?
+  const int result = socket->Close();
+
+  if (!result) {
+    socket->ReleaseHandle();
+  }
+
+  return result;
+}
+
 dword_result_t NetDll_WSACleanup_entry(dword_t caller) {
   if (!winsock_reference_count_) {
     XThread::SetLastError(X_WSA_ERROR::X_WSANOTINITIALISED);
     return X_SOCKET_ERROR;
   }
 
-  --winsock_reference_count_;
+  if (--winsock_reference_count_ == 0) {
+    const auto sockets =
+        kernel_state()->object_table()->GetObjectsByType<XSocket>();
 
-  if (!winsock_reference_count_) {
-    // Cleanup Resources...
-    // Close all XSockets...
+    for (const auto& socket : sockets) {
+      CloseSocket(socket.get());
+    }
   }
 
   return X_ERROR_SUCCESS;
 }
-DECLARE_XAM_EXPORT1(NetDll_WSACleanup, kNetworking, kStub);
+DECLARE_XAM_EXPORT1(NetDll_WSACleanup, kNetworking, kImplemented);
 
 // Instead of using dedicated storage for WSA error like on OS.
 // Xbox shares space between normal error codes and WSA errors.
@@ -1985,24 +2010,7 @@ dword_result_t NetDll_closesocket_entry(dword_t caller, dword_t socket_handle) {
     return -1;
   }
 
-  const auto upnp = kernel_state()->emulator()->GetUPnP();
-
-  if (upnp) {
-    CleanupUPnPActions();
-
-    if (socket->is_bound()) {
-      auto remove_port = upnp->RemovePortAsync(socket->bound_port(),
-                                               socket->GetUPnPProtocol());
-      upnp_actions_.push_back(std::move(remove_port));
-    }
-  }
-
-  // Release the handle on failure?
-  int result = socket->Close();
-
-  if (!result) {
-    socket->ReleaseHandle();
-  }
+  const int result = CloseSocket(socket.get());
 
   if (result == X_SOCKET_ERROR) {
     XThread::SetLastError(socket->XWSAGetLastError());
