@@ -1307,21 +1307,23 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
       (cvars::xstorage_user_data_backend ||
        facility_type != X_STORAGE_FACILITY::FACILITY_PER_USER_TITLE);
 
+  const uint32_t starting_index = unmarshaller.StartingIndex();
+  const uint32_t max_items = std::min<uint32_t>(
+      unmarshaller.MaxResultsToReturn(), available_to_return_items);
+
   bool enumerated_backend = false;
 
   if (route_backend) {
-    const uint32_t max_items = std::min<uint32_t>(
-        unmarshaller.MaxResultsToReturn(), available_to_return_items);
-
     const auto enumeration_result =
         kernel_state_->GetXboxLiveAPI()->XStorageEnumerate(
-            host_enumeration_path_base, max_items);
+            host_enumeration_path_base, starting_index + max_items);
 
     const auto& enumerated_files = enumeration_result.first;
     enumerated_backend = enumeration_result.second;
 
-    for (uint32_t item_index = unmarshaller.StartingIndex();
-         const auto& entry : enumerated_files->Items()) {
+    for (uint32_t item_index = 0;
+         const auto& entry :
+         Paginate(enumerated_files->Items(), starting_index, max_items)) {
       std::string filename = utf8::find_name_from_path(entry.FilePath(), '/');
 
       // Path must use /
@@ -1362,17 +1364,14 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
       XELOGI("{}: Added storage item: {}", __func__, filename);
 
       item_index++;
-
-      if (item_index >= available_to_return_items) {
-        break;
-      }
     }
 
     if (enumerated_backend) {
       // 544307D1 reads the first item whenever the total is non-zero.
       const uint32_t num_items_returned = results_ptr->num_items_returned;
       const uint32_t total_num_items =
-          std::max(enumerated_files->TotalNumItems(), num_items_returned);
+          std::max(enumerated_files->TotalNumItems(),
+                   static_cast<uint32_t>(enumerated_files->Items().size()));
 
       results_ptr->total_num_items = num_items_returned ? total_num_items : 0;
       result = X_E_SUCCESS;
@@ -1412,8 +1411,7 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
       } while (entry);
     }
 
-    // Total is every matching file, only the first available items are
-    // returned.
+    // Total is every matching file, only the requested items are returned.
     const uint32_t total_num_items = static_cast<uint32_t>(entries.size());
 
     // Files are returned in order from most to least recently modified.
@@ -1422,8 +1420,8 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
                 return entry_1->write_timestamp() > entry_2->write_timestamp();
               });
 
-    for (uint32_t item_index = unmarshaller.StartingIndex();
-         const auto entry : entries) {
+    for (uint32_t item_index = 0;
+         const auto entry : Paginate(entries, starting_index, max_items)) {
       // Path must use /
       std::u16string guest_item_path;
 
@@ -1471,10 +1469,6 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
       XELOGI("{}: Added storage item: {}", __func__, entry->name());
 
       item_index++;
-
-      if (item_index >= available_to_return_items) {
-        break;
-      }
     }
 
     results_ptr->total_num_items = total_num_items;
@@ -1485,7 +1479,7 @@ X_HRESULT XLiveBaseApp::XStorageEnumerate(uint32_t buffer_ptr) {
       "{}: Available Items Space: {}, Storage Items: {}, Start Index: {}, Max "
       "Items: {}, Server Path: {}",
       __func__, available_to_return_items,
-      results_ptr->num_items_returned.get(), unmarshaller.StartingIndex(),
+      results_ptr->num_items_returned.get(), starting_index,
       unmarshaller.MaxResultsToReturn(), guest_enumeration_path);
 
   return result;
