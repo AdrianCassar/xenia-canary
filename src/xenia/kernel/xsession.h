@@ -245,6 +245,10 @@ class XSession : public XObject {
 
   XSESSION_LOCAL_DETAILS GetSessionDetails() const { return local_details_; };
 
+  uint32_t GetGameType() const { return local_details_.GameType; };
+
+  uint32_t GetGameMode();
+
   // Gets XUID of the owner managing the local session
   uint64_t GetOwnerXUID() const { return owner_xuid_; };
 

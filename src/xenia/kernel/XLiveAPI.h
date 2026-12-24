@@ -161,7 +161,8 @@ class XLiveAPI {
   const std::vector<std::unique_ptr<SessionObjectJSON>> SessionSearch(
       XGI_SESSION_SEARCH* data, uint32_t num_users);
 
-  bool SessionPropertiesSet(uint64_t session_id, const uint64_t xuid);
+  bool SessionPropertiesSet(uint64_t session_id, const uint64_t xuid,
+                            uint32_t game_type, uint32_t game_mode);
 
   const std::vector<xam::Property> SessionPropertiesGet(uint64_t session_id,
                                                         uint32_t query_id);

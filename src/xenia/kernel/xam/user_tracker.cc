@@ -1964,8 +1964,9 @@ void UserTracker::MaintainUser(UserProfile* user, uint32_t user_index) {
           continue;
         }
 
-        if (xbox_live_api->SessionPropertiesSet(session->GetSessionID(),
-                                                user->xuid())) {
+        if (xbox_live_api->SessionPropertiesSet(
+                session->GetSessionID(), user->xuid(), session->GetGameType(),
+                session->GetGameMode())) {
           session->CacheLiveProperties(properties);
         }
       }

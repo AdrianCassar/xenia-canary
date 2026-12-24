@@ -1546,6 +1546,14 @@ bool XSession::IsJoinInProgressBlocked() const {
          local_details_.Flags & (ARBITRATION | JOIN_IN_PROGRESS_DISABLED);
 }
 
+uint32_t XSession::GetGameMode() {
+  if (local_details_.eState.get() == XSESSION_STATE::LOBBY) {
+    UpdateGameMode();
+  }
+
+  return local_details_.GameMode;
+}
+
 void XSession::UpdateGameMode() {
   local_details_.GameMode =
       kernel_state()->xam_state()->user_tracker()->GetGameModeValue(

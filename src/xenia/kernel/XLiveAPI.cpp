@@ -1708,7 +1708,8 @@ void XLiveAPI::XSessionCreate(uint64_t sessionId, XGI_SESSION_CREATE* data) {
 const std::set<uint32_t> default_system_matchmaking_properties = {
     XPROPERTY_GAMER_PUID, XPROPERTY_GAMER_HOSTNAME};
 
-bool XLiveAPI::SessionPropertiesSet(uint64_t session_id, uint64_t xuid) {
+bool XLiveAPI::SessionPropertiesSet(uint64_t session_id, uint64_t xuid,
+                                    uint32_t game_type, uint32_t game_mode) {
   std::string endpoint =
       BuildEndpoint(fmt::format("title/{:08X}/sessions/{:016x}/properties",
                                 kernel_state()->title_id(), session_id));
@@ -1787,6 +1788,17 @@ bool XLiveAPI::SessionPropertiesSet(uint64_t session_id, uint64_t xuid) {
     } else {
       XELOGI("{}: Context {:08X} not found in SPA!", __func__,
              context_attribute.value);
+    }
+  }
+
+  // The session keeps its own game type and mode, the user's can change later.
+  for (auto& property : properties) {
+    const uint32_t property_id = property.GetPropertyId().value;
+
+    if (property_id == XCONTEXT_GAME_TYPE) {
+      property = xam::Property(property_id, game_type);
+    } else if (property_id == XCONTEXT_GAME_MODE) {
+      property = xam::Property(property_id, game_mode);
     }
   }
 
