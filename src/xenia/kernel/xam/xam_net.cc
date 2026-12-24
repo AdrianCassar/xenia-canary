@@ -680,9 +680,11 @@ dword_result_t NetDll_XNetInAddrToServer_entry(dword_t caller,
     return X_WSA_ERROR::X_WSAEINVAL;
   }
 
-  pina->s_addr = htonl(server_addr);
+  if (pina) {
+    pina->s_addr = htonl(server_addr);
 
-  XELOGI("Server IP: {}", ip_to_string(*pina));
+    XELOGI("Server IP: {}", ip_to_string(*pina));
+  }
 
   return X_ERROR_SUCCESS;
 }
@@ -695,7 +697,8 @@ dword_result_t NetDll_XNetTsAddrToInAddr_entry(dword_t caller,
                                                pointer_t<in_addr> ina_ptr) {
   XELOGI("XNetTsAddrToInAddr");
 
-  if (!tsaddr_ptr || !service_id || !xnkid_ptr || !ina_ptr) {
+  if (!tsaddr_ptr || !service_id || !xnkid_ptr || !ina_ptr ||
+      !tsaddr_ptr->inaOnline.s_addr) {
     return X_WSA_ERROR::X_WSAEINVAL;
   }
 
