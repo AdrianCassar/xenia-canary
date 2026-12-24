@@ -68,14 +68,6 @@ DECLARE_string(readback_resolve);
 
 DECLARE_bool(readback_memexport);
 
-DECLARE_string(api_address);
-
-DECLARE_string(api_list);
-
-DECLARE_bool(upnp);
-
-DECLARE_string(network_guid);
-
 DEFINE_bool(fullscreen, false, "Whether to launch the emulator in fullscreen.",
             "Display");
 

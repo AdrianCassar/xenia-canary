@@ -20,12 +20,12 @@
 // clang-format on
 
 #include "xenia/base/logging.h"
+#include "xenia/emulator.h"
 #include "xenia/kernel/XLiveAPI.h"
 #include "xenia/kernel/kernel_state.h"
 #include "xenia/kernel/util/net_utils.h"
 #include "xenia/kernel/util/network_adapter_manager_interface.h"
 #include "xenia/kernel/util/shim_utils.h"
-#include "xenia/kernel/xam/xam_module.h"
 #include "xenia/kernel/xam/xam_net.h"
 #include "xenia/kernel/xam/xam_private.h"
 #include "xenia/kernel/xboxkrnl/xboxkrnl_error.h"
@@ -113,17 +113,6 @@ dword_result_t NetDll_XNetStartup_entry(dword_t caller,
 
   initialized_xnet_ = true;
 
-  auto xam = kernel_state()->GetKernelModule<XamModule>("xam.xex");
-
-  /*
-  if (!xam->xnet()) {
-    auto xnet = new XNet(kernel_state());
-    xnet->Initialize();
-
-    xam->set_xnet(xnet);
-  }
-  */
-
   return X_ERROR_SUCCESS;
 }
 DECLARE_XAM_EXPORT1(NetDll_XNetStartup, kNetworking, kImplemented);
@@ -142,13 +131,6 @@ dword_result_t NetDll_XNetCleanup_entry(dword_t caller) {
   }
 
   initialized_xnet_ = false;
-
-  auto xam = kernel_state()->GetKernelModule<XamModule>("xam.xex");
-  // auto xnet = xam->xnet();
-  // xam->set_xnet(nullptr);
-
-  // TODO: Shut down and delete.
-  // delete xnet;
 
   return X_ERROR_SUCCESS;
 }
@@ -284,7 +266,6 @@ DECLARE_XAM_EXPORT1(NetDll_XNetRandom, kNetworking, kImplemented);
 
 dword_result_t NetDll_WSAStartup_entry(dword_t caller, word_t version,
                                        pointer_t<X_WSADATA> data_ptr) {
-  // TODO(benvanik): abstraction layer needed.
   int ret = 0;
 
 #ifdef XE_PLATFORM_WIN32
@@ -319,17 +300,6 @@ dword_result_t NetDll_WSAStartup_entry(dword_t caller, word_t version,
   // WSAStartup implicitly calls XNetStartup.
   winsock_reference_count_++;
   initialized_xnet_ = true;
-
-  // DEBUG
-  /*
-  auto xam = kernel_state()->GetKernelModule<XamModule>("xam.xex");
-  if (!xam->xnet()) {
-    auto xnet = new XNet(kernel_state());
-    xnet->Initialize();
-
-    xam->set_xnet(xnet);
-  }
-  */
 
   return ret;
 }
@@ -627,7 +597,6 @@ dword_result_t NetDll_XNetGetDebugXnAddr_entry(dword_t caller,
                                                pointer_t<XNADDR> addr_ptr) {
   addr_ptr.Zero();
 
-  // XNADDR_NONE causes caller to gracefully return.
   return XNADDR_STATUS::XNADDR_NONE;
 }
 DECLARE_XAM_EXPORT1(NetDll_XNetGetDebugXnAddr, kNetworking, kStub);
@@ -664,8 +633,6 @@ DECLARE_XAM_EXPORT1(NetDll_XNetXnAddrToMachineId, kNetworking, kImplemented);
 dword_result_t NetDll_XNetUnregisterInAddr_entry(dword_t caller, dword_t addr) {
   XELOGI("NetDll_XNetUnregisterInAddr({:08X})",
          cvars::log_mask_ips ? 0 : addr.value());
-
-  // return X_WSA_ERROR::X_WSAEINVAL;
 
   return X_ERROR_SUCCESS;
 }
@@ -740,7 +707,7 @@ dword_result_t NetDll_XNetTsAddrToInAddr_entry(dword_t caller,
     return X_WSA_ERROR::X_WSAEINVAL;
   }
 
-  // Use XNKID to lookup security association?
+  // TODO: Look up the server's security association by session ID.
 
   *ina_ptr = tsaddr_ptr->inaOnline;
 
@@ -925,8 +892,6 @@ dword_result_t NetDll_XNetSetSystemLinkPort_entry(dword_t caller, word_t port) {
     XELOGW("Title not allowed to set System Link port!");
     return X_WSA_ERROR::X_WSAEACCES;
   }
-
-  // XNET_SYSTEMLINK_PORT = port;
 
   XELOGI("XNetSetSystemLinkPort: {}", port.value());
 
@@ -1343,10 +1308,8 @@ dword_result_t NetDll_XNetQosLookup_entry(
 
   *qos_ptr = qos_address;
 
-  // 415707D1 uses count_pending to determine completion relying on async
-  // implementation.
-  // Therefore it expects qos->count_pending != 0 on return, otherwise will
-  // cause QoS lookup spam.
+  // 415707D1 expects lookups to still be pending on return, otherwise it keeps
+  // starting new ones.
   qos->count_pending = count;
 
   // 544307D1 reads it immediately on return to bind info entries to sessions.
@@ -1956,7 +1919,6 @@ dword_result_t NetDll_inet_addr_entry(lpstring_t addr_ptr) {
 }
 DECLARE_XAM_EXPORT1(NetDll_inet_addr, kNetworking, kImplemented);
 
-bool optEnable = true;
 dword_result_t NetDll_socket_entry(dword_t caller, dword_t af, dword_t type,
                                    dword_t protocol) {
   if (!winsock_reference_count_) {
@@ -1976,10 +1938,6 @@ dword_result_t NetDll_socket_entry(dword_t caller, dword_t af, dword_t type,
            XSocket::XWSAGetLastError());
     return -1;
   }
-
-  // socket->SetOption(SOL_SOCKET, 0x5801, &optEnable, sizeof(BOOL));
-  // if (type == SOCK_STREAM)
-  //   socket->SetOption(SOL_SOCKET, 0x5802, &optEnable, sizeof(BOOL));
 
   return socket->handle();
 }
@@ -2623,7 +2581,6 @@ dword_result_t NetDll_XNetCreateKey_entry(dword_t caller,
   memcpy(session_key->ab, &xnkid, sizeof(XNKID));
 
   GenerateIdentityExchangeKey(exchange_key);
-  // memcpy(exchange_key, kernel_state()->title_lan_key(), sizeof(XNKEY));
 
   return 0;
 }

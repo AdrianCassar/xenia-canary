@@ -46,10 +46,6 @@ class NetworkAdapterManager : public NetworkAdapterManagerInterface {
 
   std::string GetAdapterFriendlyName(const IP_ADAPTER_ADDRESSES adapter) const;
 
-  std::vector<std::string> GetAdaptersNames() const;
-
-  MacAddress GetAdapterMacAddressFromGUID(const std::string guid) const;
-
   std::optional<IP_ADAPTER_ADDRESSES> GetSelectedAdapter() const;
 
   std::string GetSelectedAdapterName() const;

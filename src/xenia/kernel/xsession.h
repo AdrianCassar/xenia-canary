@@ -80,41 +80,6 @@ inline bool IsSystemlinkSession(const SessionFlags flags) {
          flags & SessionFlags::SYSTEMLINK_FEATURES;
 }
 
-struct Player {
-  xe::be<uint64_t> xuid;
-  std::string hostAddress;
-  xe::be<uint64_t> machineId;
-  uint16_t port = 0;
-  xe::be<uint64_t> macAddress;  // 6 Bytes
-  xe::be<uint64_t> sessionId;
-};
-
-struct SessionJSON {
-  xe::be<uint64_t> sessionid;
-  xe::be<uint16_t> port;
-  xe::be<uint32_t> flags;
-  std::string hostAddress;
-  std::string macAddress;
-  xe::be<uint32_t> publicSlotsCount;
-  xe::be<uint32_t> privateSlotsCount;
-  xe::be<uint32_t> openPublicSlotsCount;
-  xe::be<uint32_t> openPrivateSlotsCount;
-  xe::be<uint32_t> filledPublicSlotsCount;
-  xe::be<uint32_t> filledPrivateSlotsCount;
-  std::vector<Player> players;
-};
-
-struct MachineInfo {
-  xe::be<uint64_t> machineId;
-  xe::be<uint32_t> playerCount;
-  std::vector<uint64_t> xuids;
-};
-
-struct XSessionArbitrationJSON {
-  xe::be<uint32_t> totalPlayers;
-  std::vector<MachineInfo> machines;
-};
-
 class XSession : public XObject {
  public:
   static const Type kObjectType = Type::Session;

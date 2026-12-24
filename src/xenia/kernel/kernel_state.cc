@@ -49,8 +49,6 @@ UPDATE_from_any(kernel_build_version, 2026, 10, 20, 12);
 
 DECLARE_string(cl);
 
-DECLARE_int32(network_mode);
-
 namespace xe {
 namespace kernel {
 

@@ -49,8 +49,6 @@ DEFINE_bool(storage_selection_dialog, false,
 
 DECLARE_int32(license_mask);
 
-DECLARE_int32(network_mode);
-
 DECLARE_bool(upnp);
 
 constexpr std::chrono::milliseconds kUIDelayMillis(200);

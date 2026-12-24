@@ -129,8 +129,6 @@ class XLiveAPI {
 
   uint16_t GetPlayerPort() const;
 
-  int8_t GetVersionStatus() const;
-
   void clearXnaddrCache();
 
   void StartWhoamiAsync();
@@ -264,9 +262,6 @@ class XLiveAPI {
   std::vector<uint8_t> DownloadGamerpicTile(const uint32_t title_id,
                                             const uint32_t tile_id);
 
-  std::future<std::vector<uint8_t>> DownloadGamerpicTileAsync(uint32_t title_id,
-                                                              uint32_t tile_id);
-
   std::shared_future<gamerpics_pair> DownloadCompleteGamerpic(
       xam::GamerPictureKey gamerpic_key);
 
@@ -336,8 +331,6 @@ class XLiveAPI {
   std::atomic<bool> lost_xbox_live_ = false;
 
   bool xuid_mismatch_ = false;
-
-  int8_t version_status_ = 0;
 
   bool xlsp_servers_cached_ = false;
 

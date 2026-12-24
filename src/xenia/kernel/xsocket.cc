@@ -12,10 +12,10 @@
 #include <cstring>
 
 #include "xenia/base/platform.h"
+#include "xenia/emulator.h"
 #include "xenia/kernel/host_transport.h"
 #include "xenia/kernel/kernel_state.h"
 #include "xenia/kernel/util/net_utils.h"
-#include "xenia/kernel/xam/xam_module.h"
 #include "xenia/kernel/xboxkrnl/xboxkrnl_threading.h"
 
 using namespace std::chrono_literals;

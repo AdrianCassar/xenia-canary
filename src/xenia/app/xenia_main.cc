@@ -157,8 +157,6 @@ DECLARE_int32(discord_presence_user_index);
 DECLARE_int32(window_size_x);
 DECLARE_int32(window_size_y);
 
-DECLARE_bool(upnp);
-
 namespace xe {
 namespace app {
 

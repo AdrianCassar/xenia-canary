@@ -117,10 +117,6 @@ class Updater {
                         std::function<void(double, double)> progress_callback,
                         const std::string& expected_sha256 = {}) const;
 
-  ChangelogInfo GetRecentCommitMessages(const std::string& branch,
-                                        std::atomic<bool>& cancel_flag,
-                                        uint32_t count = 5) const;
-
   std::future<ChangelogInfo> GetChangelogBetweenCommitsAsync(
       const std::string& base_commit, const std::string& head_commit,
       std::atomic<bool>& cancel_flag) const;
@@ -131,10 +127,6 @@ class Updater {
 
   CommitMessages ParseCommitMessages(
       const std::vector<uint8_t>& response_buffer) const;
-
-  const std::string GetOwner() const { return owner_; }
-
-  const std::string GeRepo() const { return repo_; }
 
  private:
   std::string owner_;

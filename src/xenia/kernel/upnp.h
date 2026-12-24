@@ -99,8 +99,6 @@ class UPnP {
 
   std::string GetLocalIP();
 
-  static std::string GetLocalIP_wget();
-
   void TrackPort(uint16_t port, std::string protocol);
 
   void UntrackPort(uint16_t port, std::string protocol);

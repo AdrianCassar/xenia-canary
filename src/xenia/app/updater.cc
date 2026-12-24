@@ -675,50 +675,6 @@ uint32_t Updater::DownloadFile(
   return static_cast<uint32_t>(response_code);
 }
 
-ChangelogInfo Updater::GetRecentCommitMessages(const std::string& branch,
-                                               std::atomic<bool>& cancel_flag,
-                                               uint32_t count) const {
-  ChangelogInfo changelog_info = {};
-  std::vector<uint8_t> response_buffer = {};
-
-  const std::string endpoint = fmt::format(
-      "https://api.github.com/repos/{}/{}/commits?sha={}&per_page={}", owner_,
-      repo_, branch, count);
-
-  uint32_t response_code = GetRequest(endpoint, response_buffer, cancel_flag);
-
-  if (response_code != HTTP_STATUS_CODE::HTTP_OK) {
-    changelog_info.response_code = response_code;
-    return changelog_info;
-  }
-
-  const std::string response_data =
-      std::string(response_buffer.cbegin(), response_buffer.cend());
-
-  std::string json_wrapper =
-      fmt::format(R"({{"commits": {}}})", response_data.c_str());
-
-  response_buffer.resize(json_wrapper.size());
-
-  std::memcpy(response_buffer.data(), json_wrapper.c_str(),
-              json_wrapper.size());
-
-  CommitMessages commit_messages = ParseCommitMessages(response_buffer);
-
-  if (!commit_messages.success) {
-    changelog_info.response_code = kRequestError;
-    return changelog_info;
-  }
-
-  std::reverse(commit_messages.messages.begin(),
-               commit_messages.messages.end());
-
-  changelog_info.messages = commit_messages;
-  changelog_info.response_code = response_code;
-
-  return changelog_info;
-}
-
 std::future<ChangelogInfo> Updater::GetChangelogBetweenCommitsAsync(
     const std::string& base_commit, const std::string& head_commit,
     std::atomic<bool>& cancel_flag) const {

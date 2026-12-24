@@ -104,32 +104,6 @@ std::string NetworkAdapterManager::GetAdapterFriendlyName(
   return interface_name;
 }
 
-std::vector<std::string> NetworkAdapterManager::GetAdaptersNames() const {
-  std::vector<std::string> adapter_names = {};
-
-  for (const auto& adapter : adapter_addresses_) {
-    adapter_names.push_back(GetAdapterFriendlyName(adapter));
-  }
-
-  return adapter_names;
-};
-
-MacAddress NetworkAdapterManager::GetAdapterMacAddressFromGUID(
-    std::string guid) const {
-  const auto adapter = GetAdapterFromGUID(guid);
-
-  if (adapter.has_value() &&
-      adapter->PhysicalAddressLength == MacAddress::MacAddressSize) {
-    uint8_t mac_address[MacAddress::MacAddressSize];
-    memcpy(mac_address, adapter->PhysicalAddress, MacAddress::MacAddressSize);
-
-    return mac_address;
-  } else {
-    // If there are no adapters generate a mac address.
-    return GenerateMacAddress();
-  }
-}
-
 std::optional<IP_ADAPTER_ADDRESSES> NetworkAdapterManager::GetSelectedAdapter()
     const {
   return GetAdapterFromGUID(cvars::network_interface);

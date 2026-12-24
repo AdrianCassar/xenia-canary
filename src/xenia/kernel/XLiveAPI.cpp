@@ -519,8 +519,6 @@ bool XLiveAPI::IsConnectedToServer() const {
 
 uint16_t XLiveAPI::GetPlayerPort() const { return 36000; }
 
-int8_t XLiveAPI::GetVersionStatus() const { return version_status_; }
-
 void XLiveAPI::clearXnaddrCache() {
   std::lock_guard lock(xnaddrCacheMutex);
   sessionIdCache.clear();
@@ -2659,15 +2657,6 @@ std::vector<uint8_t> XLiveAPI::DownloadGamerpicTile(uint32_t title_id,
   std::vector<uint8_t> tile = XStorageDownload(gamerpic_url);
 
   return tile;
-}
-
-std::future<std::vector<uint8_t>> XLiveAPI::DownloadGamerpicTileAsync(
-    uint32_t title_id, uint32_t tile_id) {
-  auto gamerpic = std::async(std::launch::async, [this, title_id, tile_id]() {
-    return DownloadGamerpicTile(title_id, tile_id);
-  });
-
-  return gamerpic;
 }
 
 std::map<uint64_t, std::vector<uint8_t>> XLiveAPI::GetMultiGamerpicsFromXUIDs(

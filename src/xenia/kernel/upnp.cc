@@ -12,7 +12,6 @@
 #include <thread>
 #include <utility>
 
-#include <third_party/miniupnp/miniupnpc/include/miniwget.h>
 #include <third_party/miniupnp/miniupnpc/include/upnpcommands.h>
 
 #include "xenia/base/cvar.h"
@@ -356,21 +355,6 @@ void UPnP::CleanupIGD() {
 std::string UPnP::GetLocalIP() {
   std::lock_guard igd_lock(igd_mutex_);
   return lan_addr_;
-}
-
-std::string UPnP::GetLocalIP_wget() {
-  char lan_addr[64] = {};
-  int responce_size = 0;
-  int status = 0;
-
-  miniwget_getaddr(cvars::upnp_root.c_str(), &responce_size, lan_addr,
-                   sizeof(lan_addr), 0, &status);
-
-  if (status != HTTP_OK) {
-    XELOGI("UPnP Local IP Error: HTTP Status Code - {}", status);
-  }
-
-  return lan_addr;
 }
 
 void UPnP::TrackPort(uint16_t port, std::string protocol) {
