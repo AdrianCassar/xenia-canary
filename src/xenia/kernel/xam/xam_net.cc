@@ -2691,20 +2691,21 @@ dword_result_t XamBackgroundDownloadGetMode_entry() {
 DECLARE_XAM_EXPORT1(XamBackgroundDownloadGetMode, kMisc, kStub);
 
 dword_result_t XamBackgroundDownloadItemGetStatus_entry(
-    dword_t user_index, pointer_t<XCONTENT_DATA_INTERNAL> content_ptr,
-    dword_t validate_content, dword_t unkn1, lpdword_t unkn2_ptr,
-    lpdword_t unkn3_ptr, lpdword_t unkn4_ptr) {
-  // Set either unkn2_ptr or unkn3_ptr to 1 so function succeeds.
-  *unkn2_ptr = 0;
-  *unkn3_ptr = 0;
-  *unkn4_ptr = 0;
+    dword_t user_index, pointer_t<X_BACKGROUND_DOWNLOAD_ITEM_LEGACY> item_ptr,
+    dword_t validate_content, dword_t match_offer_id_only,
+    lpdword_t is_downloading_ptr, lpdword_t is_queued_ptr,
+    lpdword_t is_in_history_ptr) {
+  *is_downloading_ptr = 0;
+  *is_queued_ptr = 0;
+  *is_in_history_ptr = 0;
+
   return X_ERROR_SUCCESS;
 }
 DECLARE_XAM_EXPORT1(XamBackgroundDownloadItemGetStatus, kMisc, kStub);
 
 dword_result_t XamBackgroundDownloadItemGetHistoryStatus_entry(
-    dword_t user_index, pointer_t<XCONTENT_DATA_INTERNAL> content_ptr,
-    dword_t unkn1) {
+    dword_t user_index, pointer_t<X_BACKGROUND_DOWNLOAD_ITEM_LEGACY> item_ptr,
+    dword_t match_offer_id_only) {
   return X_ERROR_NOT_FOUND;
 }
 DECLARE_XAM_EXPORT1(XamBackgroundDownloadItemGetHistoryStatus, kMisc, kStub);

@@ -404,6 +404,20 @@ enum DMP_STATUS_TYPE : uint32_t {
 
 enum class X_BACKGROUND_DOWNLOAD_MODE { ALWAYS_ALLOW = 1, AUTO = 2 };
 
+struct X_BACKGROUND_DOWNLOAD_ITEM_LEGACY {
+  xe::be<uint32_t> content_type;
+  xe::be<uint32_t> effective_title_id;
+  xe::be<uint64_t> xuid;
+  uint8_t console_id[5];
+  uint8_t content_id[20];
+  xe::be<uint64_t> offer_id;
+  xe::be<char16_t> offer_name[128];
+  char path[260];
+  xe::be<uint64_t> install_size;
+  xe::be<uint32_t> percent_completed;
+};
+static_assert_size(X_BACKGROUND_DOWNLOAD_ITEM_LEGACY, 0x250);
+
 struct XONLINE_SCHEMA_DATA {
   xe::be<uint32_t> schema_ptr;
   xe::be<uint32_t> schema_size;
