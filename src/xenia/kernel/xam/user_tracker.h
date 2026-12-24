@@ -69,6 +69,10 @@ class UserTracker {
 
   bool LoggedInToLive() const;
 
+  // Changes each time the connection to Xbox Live ends and is never 0.
+  uint32_t GetLogonID() const { return logon_id_; }
+  void AdvanceLogonID();
+
   // XSessions
   void AddOwnedSession(const uint64_t xuid,
                        const uint32_t session_handle) const;
@@ -196,6 +200,7 @@ class UserTracker {
   const std::chrono::seconds periodic_maintenance_interval_ = 5s;
 
   std::atomic<uint32_t> failed_heartbeats_ = 0;
+  std::atomic<uint32_t> logon_id_ = 1;
 
   std::mutex periodic_maintenance_mutex_;
   std::mutex periodic_maintenance_thread_mutex_;

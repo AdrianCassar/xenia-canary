@@ -228,12 +228,18 @@ X_HRESULT XLiveBaseApp::ExecuteDispatchMessage(uint32_t message,
     case 0x00058004: {
       assert_true(!buffer_length || buffer_length == sizeof(uint32_t));
       XELOGD("XOnlineGetLogonID({:08X})", buffer_ptr);
-      xe::store_and_swap<uint32_t>(buffer, 1);
+      xe::store_and_swap<uint32_t>(
+          buffer, kernel_state_->xam_state()->user_tracker()->GetLogonID());
       return X_E_SUCCESS;
     }
     case 0x00058006: {
       assert_true(!buffer_length || buffer_length == sizeof(uint32_t));
       XELOGD("XOnlineGetNatType({:08X})", buffer_ptr);
+
+      if (!kernel_state_->xam_state()->user_tracker()->LoggedInToLive()) {
+        return X_ONLINE_E_LOGON_NOT_LOGGED_ON;
+      }
+
       xe::store_and_swap<uint32_t>(buffer, X_NAT_TYPE::NAT_OPEN);
       return X_E_SUCCESS;
     }
@@ -819,27 +825,28 @@ X_HRESULT XLiveBaseApp::XOnlineQuerySearch(uint32_t buffer_ptr) {
 }
 
 // Check whether XLSP services are available
-X_HRESULT XLiveBaseApp::XOnlineGetServiceInfo(uint32_t serviceid,
-                                              uint32_t serviceinfo) {
+X_HRESULT XLiveBaseApp::XOnlineGetServiceInfo(uint32_t service_id,
+                                              uint32_t service_info) {
   if (!kernel_state_->xam_state()->user_tracker()->LoggedInToLive()) {
     return X_ONLINE_E_LOGON_NOT_LOGGED_ON;
   }
 
-  if (!serviceinfo) {
-    return X_E_SUCCESS;
+  const auto services = kernel_state_->GetXboxLiveAPI()->GetServices();
+  const auto& results = services->ServicesResults();
+
+  const auto service = std::find_if(
+      results.cbegin(), results.cend(),
+      [service_id](const auto& result) { return result.id == service_id; });
+
+  if (service == results.cend()) {
+    return X_ONLINE_E_LOGON_SERVICE_NOT_REQUESTED;
   }
 
-  X_ONLINE_SERVICE_INFO* service_info_ptr =
-      memory_->TranslateVirtual<X_ONLINE_SERVICE_INFO*>(serviceinfo);
+  if (service_info) {
+    X_ONLINE_SERVICE_INFO* service_info_ptr =
+        memory_->TranslateVirtual<X_ONLINE_SERVICE_INFO*>(service_info);
 
-  std::memset(service_info_ptr, 0, sizeof(X_ONLINE_SERVICE_INFO));
-
-  const auto services = kernel_state_->GetXboxLiveAPI()->GetServices();
-
-  for (const auto& service_info : services->ServicesResults()) {
-    if (service_info.id == serviceid) {
-      *service_info_ptr = service_info;
-    }
+    *service_info_ptr = *service;
   }
 
   return X_E_SUCCESS;

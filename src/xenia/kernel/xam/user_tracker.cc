@@ -1655,6 +1655,12 @@ bool UserTracker::LoggedInToLive() const {
   return GetLogonState() == X_ONLINE_S_LOGON_CONNECTION_ESTABLISHED;
 }
 
+void UserTracker::AdvanceLogonID() {
+  if (++logon_id_ == 0) {
+    logon_id_ = 1;
+  }
+}
+
 void UserTracker::AddOwnedSession(uint64_t xuid,
                                   uint32_t session_handle) const {
   auto user = kernel_state()->xam_state()->GetUserProfile(xuid);

@@ -311,9 +311,10 @@ bool XLiveAPI::SelectNetworkMode(uint32_t mode) {
   }
 
   const auto profile_manager = kernel_state()->xam_state()->profile_manager();
-  const bool was_live = cvars::network_mode == NETWORK_MODE::XBOXLIVE;
+  const auto user_tracker = kernel_state()->xam_state()->user_tracker();
+  const bool was_live = user_tracker->LoggedInToLive();
 
-  kernel_state()->xam_state()->user_tracker()->ResetFailedHeartbeats();
+  user_tracker->ResetFailedHeartbeats();
 
   if (mode == NETWORK_MODE::OFFLINE) {
     cvars::network_mode = mode;
@@ -325,6 +326,7 @@ bool XLiveAPI::SelectNetworkMode(uint32_t mode) {
     ResetTitleState();
 
     if (was_live) {
+      user_tracker->AdvanceLogonID();
       profile_manager->BroadcastSignInChanged();
     }
 
@@ -341,6 +343,10 @@ bool XLiveAPI::SelectNetworkMode(uint32_t mode) {
   }
 
   RefreshNetworkMode(lan_limit);
+
+  if (was_live && !user_tracker->LoggedInToLive()) {
+    user_tracker->AdvanceLogonID();
+  }
 
   // The server may have been unreachable when they signed in.
   if (IsConnectedToServer()) {
