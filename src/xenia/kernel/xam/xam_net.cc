@@ -365,7 +365,7 @@ dword_result_t NetDll_WSARecvFrom_entry(
                           from_ptr, fromlen_ptr, overlapped_ptr);
   if (ret < 0) {
     XThread::SetLastError(socket->XWSAGetLastError());
-  } else if (ret >= 0 && !cvars::log_mask_ips && from_ptr) {
+  } else if (from_ptr && num_bytes_recv_ptr && !cvars::log_mask_ips) {
     XELOGNET("NetDll_WSARecvFrom: Received {} bytes from: {}:{}({})",
              static_cast<uint32_t>(*num_bytes_recv_ptr),
              ip_to_string(from_ptr->address_ip), from_ptr->address_port.get(),
@@ -1059,6 +1059,10 @@ dword_result_t NetDll_XNetQosServiceLookup_entry(dword_t caller, dword_t flags,
     return X_WSA_ERROR::X_WSAEINVAL;
   }
 
+  if (!kernel_state()->xam_state()->user_tracker()->LoggedInToLive()) {
+    return X_WSA_ERROR::X_WSAEACCES;
+  }
+
   const uint32_t qos_address = kernel_memory()->SystemHeapAlloc(sizeof(XNQOS));
   XNQOS* qos = kernel_memory()->TranslateVirtual<XNQOS*>(qos_address);
 
@@ -1072,11 +1076,6 @@ dword_result_t NetDll_XNetQosServiceLookup_entry(dword_t caller, dword_t flags,
     std::unique_lock lock(qos_lookup_mutex);
 
     if (stop_token.stop_requested()) {
-      return;
-    }
-
-    if (!kernel_state()->xam_state()->user_tracker()->LoggedInToLive()) {
-      qos->count_pending = 0;
       return;
     }
 
