@@ -375,12 +375,7 @@ std::u16string UserTracker::GetContextLocalizedString(uint64_t xuid,
   }
 
   if (id == XCONTEXT_PRESENCE) {
-    auto user = kernel_state()->xam_state()->GetUserProfile(xuid);
-    if (!user) {
-      return u"";
-    }
-
-    return user->GetPresenceString();
+    return kernel_state()->presence_manager()->GetPresenceString(xuid);
   }
 
   std::u16string localized_string = u"";
@@ -467,12 +462,8 @@ std::u16string UserTracker::GetContextDescription(uint64_t xuid,
 
   switch (id) {
     case XCONTEXT_PRESENCE: {
-      auto user = kernel_state()->xam_state()->GetUserProfile(xuid);
-      if (!user) {
-        return u"";
-      }
-
-      insert_tidy_string(user->GetPresenceString());
+      insert_tidy_string(
+          kernel_state()->presence_manager()->GetPresenceString(xuid));
     } break;
     case XCONTEXT_GAME_MODE: {
       insert_tidy_string(GetContextGameModeLocalizedString(xuid));

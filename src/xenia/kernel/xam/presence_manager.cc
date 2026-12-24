@@ -40,7 +40,7 @@ std::u16string PresenceManager::GetPresenceString(const uint64_t xuid) const {
     return {};
   }
 
-  return user->online_presence_desc_;
+  return user->GetPresenceString();
 }
 
 std::unique_ptr<FriendsPresenceObjectJSON> PresenceManager::GetFriendsPresence(
