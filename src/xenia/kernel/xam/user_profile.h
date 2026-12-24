@@ -262,7 +262,8 @@ class UserProfile {
   std::map<uint64_t, X_ONLINE_PRESENCE> subscriptions_;
   std::mutex subscriptions_mutex_;
 
-  std::set<uint64_t> mute_list_;  // XONLINE_MUTELIST_INTERNAL
+  // XONLINE_MUTELIST_INTERNAL, oldest first
+  std::vector<uint64_t> mute_list_;
   std::mutex mute_list_mutex_;
 
   std::map<XTileType, std::vector<uint8_t>> profile_images_;

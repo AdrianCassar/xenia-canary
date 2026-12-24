@@ -8,6 +8,9 @@
  */
 
 #include "xenia/kernel/xam/mute_list_manager.h"
+
+#include <algorithm>
+
 #include "xenia/kernel/kernel_state.h"
 #include "xenia/kernel/xam/friends_manager.h"
 #include "xenia/kernel/xam/profile_manager.h"
@@ -27,25 +30,26 @@ bool MuteListManager::AddMuteListUser(const uint64_t xuid,
     return false;
   }
 
+  if (user->GetOnlineXUID() == remote_xuid) {
+    return false;
+  }
+
   {
     std::lock_guard<std::mutex> lock(user->mute_list_mutex_);
 
+    // Muting a user again makes them the newest entry.
+    std::erase(user->mute_list_, remote_xuid);
+
     if (user->mute_list_.size() >= X_ONLINE_MAX_MUSTLIST) {
-      return false;
+      user->mute_list_.erase(user->mute_list_.begin());
     }
+
+    user->mute_list_.push_back(remote_xuid);
   }
 
-  bool query_user = !QueryMuteListUser(xuid, remote_xuid);
+  kernel_state_->BroadcastNotification(kXNotificationSystemMuteListChanged, 0);
 
-  if (query_user) {
-    std::lock_guard<std::mutex> lock(user->mute_list_mutex_);
-
-    user->mute_list_.insert(remote_xuid);
-    kernel_state_->BroadcastNotification(kXNotificationSystemMuteListChanged,
-                                         0);
-  }
-
-  return query_user;
+  return true;
 }
 
 bool MuteListManager::RemoveMuteListUser(const uint64_t xuid,
@@ -57,7 +61,7 @@ bool MuteListManager::RemoveMuteListUser(const uint64_t xuid,
 
   std::lock_guard<std::mutex> lock(user->mute_list_mutex_);
 
-  bool removed = user->mute_list_.erase(remote_xuid);
+  bool removed = std::erase(user->mute_list_, remote_xuid) != 0;
 
   if (removed) {
     kernel_state_->BroadcastNotification(kXNotificationSystemMuteListChanged,
@@ -107,7 +111,8 @@ bool MuteListManager::FindMuteListUser(uint64_t xuid,
 
   std::lock_guard<std::mutex> lock(user->mute_list_mutex_);
 
-  return user->mute_list_.contains(remote_xuid);
+  return std::find(user->mute_list_.cbegin(), user->mute_list_.cend(),
+                   remote_xuid) != user->mute_list_.cend();
 }
 
 }  // namespace xam

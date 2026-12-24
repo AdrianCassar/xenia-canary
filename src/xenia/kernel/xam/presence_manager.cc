@@ -231,13 +231,6 @@ bool PresenceManager::Subscribe(const uint64_t xuid,
     return false;
   }
 
-  {
-    std::lock_guard<std::mutex> lock(user->subscriptions_mutex_);
-    if (user->subscriptions_.size() >= kMaxUserSubscriptions) {
-      return false;
-    }
-  }
-
   if (!IsOnlineXUID(subscriber_xuid)) {
     return false;
   }
@@ -275,7 +268,7 @@ bool PresenceManager::Unsubscribe(const uint64_t xuid,
 
   std::lock_guard<std::mutex> lock(user->subscriptions_mutex_);
 
-  return user->subscriptions_.erase(xuid);
+  return user->subscriptions_.erase(subscriber_xuid);
 }
 
 bool PresenceManager::IsSubscribed(const uint64_t xuid,

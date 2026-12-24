@@ -142,9 +142,6 @@ class PresenceManager {
   std::atomic<bool> initialized_ = false;
   uint32_t max_subscriptions_ = 0;
 
-  const uint32_t kMaxUserSubscriptions =
-      X_ONLINE_PEER_SUBSCRIPTIONS / XUserMaxUserCount;
-
   KernelState* kernel_state_;
   ProfileManager* profile_manager_;
   FriendsManager* friends_manager_;

@@ -7,6 +7,7 @@
  ******************************************************************************
  */
 
+#include <algorithm>
 #include <limits>
 #include <ranges>
 #include <span>
@@ -404,7 +405,17 @@ X_HRESULT XLiveBaseApp::XPresenceInitialize(uint32_t buffer_ptr,
     return X_ONLINE_E_NOTIFICATION_TOO_MANY_SUBS;
   }
 
-  kernel_state_->presence_manager()->Initialize(max_peer_subscriptions);
+  if (!max_peer_subscriptions) {
+    return X_E_INVALIDARG;
+  }
+
+  const auto presence_manager = kernel_state_->presence_manager();
+
+  if (presence_manager->IsInitialized()) {
+    return X_E_FAIL;
+  }
+
+  presence_manager->Initialize(max_peer_subscriptions);
 
   return X_E_SUCCESS;
 }
@@ -452,11 +463,30 @@ X_HRESULT XLiveBaseApp::XPresenceSubscribe(uint32_t buffer_ptr,
       memory_->TranslateVirtual<xe::be<uint64_t>*>(xuid_address);
 
   const auto user_xuid = user_profile->xuid();
+  const auto presence_manager = kernel_state_->presence_manager();
+
+  if (std::find(peer_xuids, peer_xuids + num_peers,
+                user_profile->GetOnlineXUID()) != peer_xuids + num_peers) {
+    return X_ONLINE_E_NOTIFICATION_SELF_SUB;
+  }
+
+  if (!presence_manager->IsInitialized()) {
+    return X_ONLINE_E_NOTIFICATION_NOT_INITIALIZED;
+  }
+
+  // All users share the limit.
+  const uint64_t subscriptions =
+      static_cast<uint64_t>(presence_manager->GetSubscribedPeersTotal()) +
+      num_peers;
+
+  if (subscriptions > presence_manager->GetMaxPeerSubscriptions()) {
+    return X_ONLINE_E_NOTIFICATION_TOO_MANY_SUBS;
+  }
 
   for (uint32_t i = 0; i < num_peers; i++) {
     const xe::be<uint64_t> peer_xuid = peer_xuids[i];
 
-    if (!kernel_state_->presence_manager()->Subscribe(user_xuid, peer_xuid)) {
+    if (!presence_manager->Subscribe(user_xuid, peer_xuid)) {
       XELOGI("{}: Failed to subscribe peer: {:016X}", __func__,
              peer_xuid.get());
     }

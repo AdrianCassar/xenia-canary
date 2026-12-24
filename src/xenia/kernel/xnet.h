@@ -73,6 +73,8 @@ using namespace xe::literals;
 #define X_ONLINE_E_ACCESS_DENIED                            static_cast<X_HRESULT>(0x80150016L)
 #define X_ONLINE_E_ACCOUNTS_USER_OPTED_OUT                  static_cast<X_HRESULT>(0x80154099L)
 #define X_ONLINE_E_ACCOUNTS_USER_GET_ACCOUNT_INFO_ERROR     static_cast<X_HRESULT>(0x80154098L)
+#define X_ONLINE_E_NOTIFICATION_SELF_SUB                    static_cast<X_HRESULT>(0x8015200AL)
+#define X_ONLINE_E_NOTIFICATION_NOT_INITIALIZED             static_cast<X_HRESULT>(0x8015200DL)
 #define X_ONLINE_E_NOTIFICATION_TOO_MANY_SUBS               static_cast<X_HRESULT>(0x8015200EL)
 #define X_ONLINE_E_STAT_INVALID_TITLE_OR_LEADERBOARD        static_cast<X_HRESULT>(0x80159002L)
 #define X_ONLINE_E_STAT_USER_NOT_FOUND                      static_cast<X_HRESULT>(0x80159003L)
