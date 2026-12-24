@@ -77,6 +77,7 @@ class NetplaySettingsDialog final : public ui::ImGuiDialog {
   bool auto_check_for_updates_ = false;
   bool bind_interface_ = false;
   bool xhttp_ = false;
+  bool xstorage_backend_ = false;
   bool discord_ = false;
 
   EmulatorWindow* emulator_window_ = nullptr;

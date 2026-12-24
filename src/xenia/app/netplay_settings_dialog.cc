@@ -21,6 +21,8 @@ DECLARE_bool(bind_interface);
 
 DECLARE_bool(xhttp);
 
+DECLARE_bool(xstorage_backend);
+
 DECLARE_bool(upnp);
 
 DECLARE_bool(discord);
@@ -244,6 +246,21 @@ void NetplaySettingsDialog::OnDraw(ImGuiIO& io) {
       ActivateDiscordState(discord_);
     }
 
+    ImGui::BeginDisabled(!updatable);
+    if (ImGui::Checkbox("XStorage Backend", &xstorage_backend_)) {
+      xlive_api->SetXStorageBackend(xstorage_backend_);
+    }
+    ImGui::EndDisabled();
+
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+      ImGui::SetTooltip(
+          updatable ? "Download game content from the API server, otherwise "
+                      "only use local content."
+                    : "Changing XStorage while playing isn't supported!");
+    }
+
+    ImGui::SameLine();
+
     if (ImGui::Checkbox("XHTTP", &xhttp_)) {
       xlive_api->SetXHttp(xhttp_);
     }
@@ -438,6 +455,7 @@ void xe::app::NetplaySettingsDialog::UpdateSelectedNetworkModeIndex() {
 
 void xe::app::NetplaySettingsDialog::InitializeCheckboxSettings() {
   xhttp_ = cvars::xhttp;
+  xstorage_backend_ = cvars::xstorage_backend;
   auto_check_for_updates_ = cvars::auto_check_updates;
   discord_ = cvars::discord;
   bind_interface_ = cvars::bind_interface;

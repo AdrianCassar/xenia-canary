@@ -368,6 +368,10 @@ bool XLiveAPI::SelectNetworkMode(uint32_t mode) {
 
 void XLiveAPI::SetXHttp(bool state) const { OVERRIDE_bool(xhttp, state); }
 
+void XLiveAPI::SetXStorageBackend(bool state) const {
+  OVERRIDE_bool(xstorage_backend, state);
+}
+
 void XLiveAPI::SetBindInterface(bool state) const {
   OVERRIDE_bool(bind_interface, state);
 }

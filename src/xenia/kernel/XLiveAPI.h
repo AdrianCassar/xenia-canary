@@ -105,6 +105,8 @@ class XLiveAPI {
 
   void SetXHttp(bool state) const;
 
+  void SetXStorageBackend(bool state) const;
+
   void SetBindInterface(bool state) const;
 
   static std::string GetApiAddress();
