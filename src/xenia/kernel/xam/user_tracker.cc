@@ -445,6 +445,10 @@ std::u16string UserTracker::GetContextGameModeLocalizedString(
 
 std::u16string UserTracker::GetContextDescription(uint64_t xuid,
                                                   uint32_t id) const {
+  if (!spa_data_) {
+    return u"";
+  }
+
   const auto& context_data = spa_data_->GetContext(id);
   if (!context_data) {
     return u"";
@@ -534,6 +538,10 @@ std::u16string UserTracker::GetContextDescription(uint64_t xuid,
 }
 
 std::u16string UserTracker::GetPropertyDescription(uint32_t id) const {
+  if (!spa_data_) {
+    return u"";
+  }
+
   std::set<std::u16string, CaseInsensitive> property_strings = {};
 
   auto insert_tidy_string =
@@ -865,7 +873,9 @@ void UserTracker::AddProperty(const uint64_t xuid, const Property* property) {
   const auto property_id = property->GetPropertyId();
 
   if (property->IsContext()) {
-    const auto context_data = spa_data_->GetContext(property_id.value);
+    const auto context_data =
+        spa_data_ ? spa_data_->GetContext(property_id.value) : nullptr;
+
     if (UserData::is_system_property(property_id.value)) {
       if (!context_data) {
         XELOGD("{}: System Context {:08X} not in SPA - Adding anyway!",
@@ -877,7 +887,8 @@ void UserTracker::AddProperty(const uint64_t xuid, const Property* property) {
       }
     }
   } else {
-    const auto property_data = spa_data_->GetProperty(property_id.value);
+    const auto property_data =
+        spa_data_ ? spa_data_->GetProperty(property_id.value) : nullptr;
 
     // 534507D4 doesn't include system properties in SPA therefore we must
     // always add system properties
@@ -1227,7 +1238,7 @@ void UserTracker::UpdateContext(uint64_t xuid, uint32_t id, uint32_t value) {
     return;
   }
 
-  if (!spa_data_->GetPropertyBag()->contexts.contains(id)) {
+  if (!spa_data_ || !spa_data_->GetPropertyBag()->contexts.contains(id)) {
     return;
   }
 
@@ -1265,7 +1276,7 @@ std::optional<uint32_t> UserTracker::GetUserContext(uint64_t xuid,
     return std::nullopt;
   }
 
-  if (!spa_data_->GetPropertyBag()->contexts.contains(id)) {
+  if (!spa_data_ || !spa_data_->GetPropertyBag()->contexts.contains(id)) {
     return std::nullopt;
   }
 
