@@ -559,7 +559,7 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::Get(std::string endpoint,
     XELOGE("XLiveAPI::Get: CURL Error Code: {}", static_cast<uint32_t>(result));
     curl_easy_cleanup(curl_handle);
     curl_slist_free_all(headers);
-    return PraseResponse(chunk);
+    return PraseResponse(chunk, curl_easy_strerror(result));
   }
 
   result =
@@ -634,7 +634,7 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::Post(std::string endpoint,
            static_cast<uint32_t>(result));
     curl_easy_cleanup(curl_handle);
     curl_slist_free_all(headers);
-    return PraseResponse(chunk);
+    return PraseResponse(chunk, curl_easy_strerror(result));
   }
 
   result =
@@ -689,6 +689,8 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::SendDelete(
   curl_easy_setopt(curl_handle, CURLOPT_USERAGENT, GetUserAgent());
   curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 5L);
   curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 8L);
+  curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, callback);
+  curl_easy_setopt(curl_handle, CURLOPT_WRITEDATA, (void*)&chunk);
 
   result = curl_easy_perform(curl_handle);
 
@@ -697,7 +699,7 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::SendDelete(
            static_cast<uint32_t>(result));
     curl_easy_cleanup(curl_handle);
     curl_slist_free_all(headers);
-    return PraseResponse(chunk);
+    return PraseResponse(chunk, curl_easy_strerror(result));
   }
 
   result =
@@ -1391,10 +1393,6 @@ std::unique_ptr<SessionObjectJSON> XLiveAPI::XSessionMigration(
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("XSessionMigration error message: {}", response->Message());
 
-    if (response->StatusCode() == HTTP_STATUS_CODE::HTTP_NOT_FOUND) {
-      XELOGE("Cannot migrate session {:016X} not found.", sessionId);
-    }
-
     return session;
   }
 
@@ -1601,7 +1599,7 @@ void XLiveAPI::DeleteAllSessionsByMac() {
   std::unique_ptr<HTTPResponseObjectJSON> response = Delete(endpoint);
 
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
-    XELOGE("Failed to delete all sessions");
+    XELOGE("Failed to delete all sessions: {}", response->Message());
   }
 }
 
@@ -1625,7 +1623,8 @@ void XLiveAPI::DeleteSessionsAsync(const std::vector<uint64_t>& session_ids) {
       const auto response = SendDelete(endpoint);
 
       if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_OK) {
-        XELOGE("Failed to delete session: {}", endpoint);
+        XELOGE("Failed to delete session {}: {}", endpoint,
+               response->Message());
       }
     }
   });
@@ -2213,12 +2212,12 @@ X_STORAGE_UPLOAD_RESULT XLiveAPI::XStorageUpload(std::string server_path,
   std::unique_ptr<HTTPResponseObjectJSON> response =
       Post(endpoint, buffer.data(), buffer.size());
 
-  if (response->StatusCode() == HTTP_STATUS_CODE::HTTP_PAYLOAD_TOO_LARGE) {
-    return X_STORAGE_UPLOAD_RESULT::PAYLOAD_TOO_LARGE;
-  }
-
   if (response->StatusCode() != HTTP_STATUS_CODE::HTTP_CREATED) {
     XELOGE("XStorageUpload: {}", response->Message());
+
+    if (response->StatusCode() == HTTP_STATUS_CODE::HTTP_PAYLOAD_TOO_LARGE) {
+      return X_STORAGE_UPLOAD_RESULT::PAYLOAD_TOO_LARGE;
+    }
 
     return result;
   }
@@ -2819,7 +2818,7 @@ XLiveAPI::GetFriendsGamerpicsAsync(uint64_t xuid,
 }
 
 std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::PraseResponse(
-    response_data chunk) {
+    response_data chunk, const std::string& error) {
   std::unique_ptr<HTTPResponseObjectJSON> response =
       std::make_unique<HTTPResponseObjectJSON>(std::move(chunk));
 
@@ -2845,6 +2844,10 @@ std::unique_ptr<HTTPResponseObjectJSON> XLiveAPI::PraseResponse(
   // Always set status code in case validation fails
   if (!response->StatusCode()) {
     response->StatusCode(raw_response.http_code);
+  }
+
+  if (!error.empty()) {
+    response->Message(error);
   }
 
   return response;

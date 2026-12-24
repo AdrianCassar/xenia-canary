@@ -276,7 +276,7 @@ class XLiveAPI {
   GetFriendsGamerpicsAsync(const uint64_t xuid, ui::ImGuiDrawer* imgui_drawer);
 
   static std::unique_ptr<HTTPResponseObjectJSON> PraseResponse(
-      response_data response);
+      response_data response, const std::string& error = "");
 
   sockaddr_in OnlineIP() const { return online_ip_; };
 
