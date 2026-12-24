@@ -827,9 +827,9 @@ dword_result_t NetDll_XNetInAddrToXnAddr_entry(dword_t caller, dword_t in_addr,
 
     // FIXME
     if (!cached_session_id || EXPLICIT_XBOXLIVE_KEY) {
-      IsValidXNKID(player->SessionID());
-
       if (player->SessionID()) {
+        IsValidXNKID(player->SessionID());
+
         XLiveAPI::sessionIdCache[online_ip] = player->SessionID();
       }
 
@@ -869,7 +869,13 @@ dword_result_t NetDll_XNetInAddrToXnAddr_entry(dword_t caller, dword_t in_addr,
 
     memcpy(sessionId_ptr, &session_id, sizeof(uint64_t));
 
-    IsValidXNKID(sessionId_ptr->as_uintBE64());
+    // 58410826 looks up players before they join the session.
+    if (session_id) {
+      IsValidXNKID(sessionId_ptr->as_uintBE64());
+    } else {
+      XELOGW("XNetInAddrToXnAddr: No session ID for {}",
+             ip_to_string(address.inaOnline));
+    }
   }
 
   return X_STATUS_SUCCESS;
