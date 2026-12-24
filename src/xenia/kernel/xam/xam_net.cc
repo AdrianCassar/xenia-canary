@@ -571,23 +571,11 @@ dword_result_t NetDll_XNetGetTitleXnAddr_entry(dword_t caller,
               XNADDR_STATUS::XNADDR_DNS;
   }
 
-  if (cvars::network_mode == NETWORK_MODE::XBOXLIVE) {
-    status |= XNADDR_STATUS::XNADDR_ONLINE;
-  }
-
   XLiveAPI::IpGetConsoleXnAddr(XnAddr_ptr);
 
-  // TODO(gibbed): A proper mac address.
-  // RakNet's 360 version appears to depend on abEnet to create "random" 64-bit
-  // numbers. A zero value will cause RakPeer::Startup to fail. This causes
-  // 58411436 to crash on startup.
-  // The 360-specific code is scrubbed from the RakNet repo, but there's still
-  // traces of what it's doing which match the game code.
-  // https://github.com/facebookarchive/RakNet/blob/master/Source/RakPeer.cpp#L382
-  // https://github.com/facebookarchive/RakNet/blob/master/Source/RakPeer.cpp#L4527
-  // https://github.com/facebookarchive/RakNet/blob/master/Source/RakPeer.cpp#L4467
-  // "Mac address is a poor solution because you can't have multiple connections
-  // from the same system"
+  if (XnAddr_ptr->inaOnline.s_addr) {
+    status |= XNADDR_STATUS::XNADDR_ONLINE;
+  }
 
   return status;
 }
