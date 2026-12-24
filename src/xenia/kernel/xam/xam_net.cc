@@ -592,13 +592,17 @@ DECLARE_XAM_EXPORT1(NetDll_XNetGetDebugXnAddr, kNetworking, kStub);
 dword_result_t NetDll_XNetGetXnAddrPlatform_entry(dword_t caller,
                                                   pointer_t<XNADDR> addr_ptr,
                                                   lpdword_t platform_type) {
-  // 58411457 filters session search based on platform type
+  if (!MacAddress(addr_ptr->abEnet).to_uint64()) {
+    *platform_type = 0;
+    return X_WSA_ERROR::X_WSAEINVAL;
+  }
 
+  // 58411457 filters session search based on platform type
   *platform_type = addr_ptr->abOnline.platform_type;
 
-  return 0;
+  return X_ERROR_SUCCESS;
 }
-DECLARE_XAM_EXPORT1(NetDll_XNetGetXnAddrPlatform, kNetworking, kStub);
+DECLARE_XAM_EXPORT1(NetDll_XNetGetXnAddrPlatform, kNetworking, kImplemented);
 
 dword_result_t NetDll_XNetXnAddrToMachineId_entry(dword_t caller,
                                                   pointer_t<XNADDR> addr_ptr,
