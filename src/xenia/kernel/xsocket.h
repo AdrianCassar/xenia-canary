@@ -13,8 +13,6 @@
 #include <cstring>
 #include <future>
 #include <map>
-#include <queue>
-#include <set>
 #include <vector>
 
 #include "xenia/base/byte_order.h"
@@ -67,9 +65,9 @@ enum X_WSA_ERROR : uint32_t {
 /*
  * Option flags per-socket.
  */
-#define SO_MARKINSECURE 0x5801   // bool TRUE for insecure
-#define SO_PRIVATE 0x5802        // bool TRUE for private
-#define SO_GRANTINSECURE 0x5803  // bool TRUE for insecure
+#define SO_MARKINSECURE 0x5801   // Turns off encryption
+#define SO_PRIVATE 0x5802        // Only reaches private addresses
+#define SO_GRANTINSECURE 0x5803  // Turns off encryption, needs XAuth
 
 #define X_MSG_PARTIAL 0x8000
 
@@ -85,12 +83,6 @@ enum X_WSA_ERROR : uint32_t {
 #define X_SOL_SOCKET 0xFFFF
 #define X_SO_BROADCAST 0x0020
 #define X_SO_LINGER 0x0080
-
-struct XSOCKADDR {
-  xe::be<uint16_t> address_family;
-  char sa_data[14];
-};
-static_assert_size(XSOCKADDR, 0x10);
 
 struct XSOCKADDR_IN {
   xe::be<uint16_t> address_family;
@@ -144,7 +136,6 @@ struct WSASendToData {
 
 struct WSARecvFromData {
   std::shared_ptr<XWSABUF> buffers;
-  uint32_t num_buffers;
   xe::be<uint32_t>* num_bytes_recv;
   xe::be<uint32_t>* flags;
   XSOCKADDR_IN* from;
@@ -237,30 +228,15 @@ class XSocket : public XObject {
   static uint32_t XWSAGetLastError();
   static void XWSASetLastError(uint32_t error);
 
-  struct packet {
-    // These values are in network byte order.
-    xe::be<uint16_t> src_port;
-    xe::be<uint32_t> src_ip;
-
-    uint16_t data_len;
-    uint8_t data[1];
-  };
-
-  // Queue a packet into our internal buffer.
-  bool QueuePacket(uint32_t src_ip, uint16_t src_port, const uint8_t* buf,
-                   size_t len);
-
  private:
   XSocket(KernelState* kernel_state,
           std::unique_ptr<SocketTransport> transport);
   std::unique_ptr<SocketTransport> transport_;
   bool socket_closed_ = false;
 
-  AddressFamily af_ = {};  // Address family
-  Type type_ = {};         // Type (DGRAM/Stream/etc)
-  Protocol proto_ = {};    // Protocol (TCP/UDP/etc)
-  bool vdp_ = false;       // VDP Protocol
-  bool secure_ = false;    // Secure socket (encrypted traffic)
+  Type type_ = {};       // Type (DGRAM/Stream/etc)
+  Protocol proto_ = {};  // Protocol (TCP/UDP/etc)
+  bool vdp_ = false;     // VDP Protocol
 
   // Has a local address, either from bind or implicitly from connect, accept
   // or the first send.
@@ -282,10 +258,6 @@ class XSocket : public XObject {
   // Passed on to the sockets accept returns.
   uint64_t event_select_native_handle_ = 0;
   uint32_t event_select_flags_ = 0;
-
-  std::unique_ptr<xe::threading::Event> event_;
-  std::mutex incoming_packet_mutex_;
-  std::queue<uint8_t*> incoming_packets_;
 
   std::mutex send_socket_mutex_;
   std::mutex receive_socket_mutex_;

@@ -10,7 +10,6 @@
 #include "src/xenia/kernel/xsocket.h"
 
 #include <cstring>
-#include <ranges>
 
 #include "xenia/base/platform.h"
 #include "xenia/kernel/host_transport.h"
@@ -102,7 +101,6 @@ XSocket::~XSocket() {
 }
 
 int XSocket::Initialize(AddressFamily af, Type type, Protocol proto) {
-  af_ = af;
   type_ = type;
   proto_ = proto;
   vdp_ = false;
@@ -258,8 +256,7 @@ int XSocket::SetOption(uint32_t level, uint32_t optname, void* optval_ptr,
   if (level == X_SOL_SOCKET &&
       (optname == SO_MARKINSECURE || optname == SO_PRIVATE ||
        optname == SO_GRANTINSECURE)) {
-    // Disable socket encryption
-    secure_ = false;
+    // TODO: Sockets aren't encrypted yet.
     return X_ERROR_SUCCESS;
   }
 
@@ -483,7 +480,6 @@ object_ref<XSocket> XSocket::Accept(XSOCKADDR_IN* name, int* name_len) {
   // over.
   auto socket =
       object_ref<XSocket>(new XSocket(kernel_state_, std::move(accepted)));
-  socket->af_ = af_;
   socket->type_ = type_;
   socket->proto_ = proto_;
   socket->vdp_ = vdp_;
@@ -1032,7 +1028,6 @@ int XSocket::WSARecvFrom(XWSABUF* buffers, uint32_t num_buffers,
   receive_async_data.buffers = std::make_shared<XWSABUF>();
   std::memcpy(receive_async_data.buffers.get(), buffers, sizeof(XWSABUF));
 
-  receive_async_data.num_buffers = num_buffers;
   receive_async_data.flags = flags_ptr;
   receive_async_data.num_bytes_recv = num_bytes_recv_ptr;
   receive_async_data.from = from_ptr;
@@ -1393,22 +1388,6 @@ void XSocket::EventReset(uint32_t event_handle) {
   if (!socket_closed_ && event_handle && event_select_handle_ == event_handle) {
     transport_->EventReset();
   }
-}
-
-bool XSocket::QueuePacket(uint32_t src_ip, uint16_t src_port,
-                          const uint8_t* buf, size_t len) {
-  packet* pkt = reinterpret_cast<packet*>(new uint8_t[sizeof(packet) + len]);
-  pkt->src_ip = src_ip;
-  pkt->src_port = src_port;
-
-  pkt->data_len = (uint16_t)len;
-  std::memcpy(pkt->data, buf, len);
-
-  std::lock_guard<std::mutex> lock(incoming_packet_mutex_);
-  incoming_packets_.push(reinterpret_cast<uint8_t*>(pkt));
-
-  // TODO: Limit on number of incoming packets?
-  return true;
 }
 
 int XSocket::GetPeerName(XSOCKADDR_IN* name, socklen_t* name_len) {
