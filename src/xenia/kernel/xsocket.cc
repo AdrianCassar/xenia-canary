@@ -517,6 +517,27 @@ int XSocket::Shutdown(int how) {
   return ret;
 }
 
+void XSocket::ResetTraffic() {
+  traffic_.bytes_sent = 0;
+  traffic_.bytes_received = 0;
+  traffic_.packets_sent = 0;
+  traffic_.packets_received = 0;
+}
+
+void XSocket::AddSentTraffic(int bytes) {
+  if (bytes > 0) {
+    traffic_.bytes_sent += bytes;
+    traffic_.packets_sent++;
+  }
+}
+
+void XSocket::AddReceivedTraffic(int bytes) {
+  if (bytes > 0) {
+    traffic_.bytes_received += bytes;
+    traffic_.packets_received++;
+  }
+}
+
 // Receive flags must be 0. They're accepted but ignored, e.g. MSG_PEEK still
 // consumes the data, so don't pass them on.
 int XSocket::Recv(uint8_t* buf, uint32_t buf_len, uint32_t flags) {
@@ -525,7 +546,11 @@ int XSocket::Recv(uint8_t* buf, uint32_t buf_len, uint32_t flags) {
     return X_SOCKET_ERROR;
   }
 
-  return transport_->Recv(buf, buf_len);
+  const int ret = transport_->Recv(buf, buf_len);
+
+  AddReceivedTraffic(ret);
+
+  return ret;
 }
 
 int XSocket::RecvFrom(uint8_t* buf, uint32_t buf_len, uint32_t flags,
@@ -547,6 +572,8 @@ int XSocket::RecvFrom(uint8_t* buf, uint32_t buf_len, uint32_t flags,
   }
 
   int ret = transport_->RecvFrom(buf, buf_len, from ? &sa : nullptr, from_len);
+
+  AddReceivedTraffic(ret);
 
   // TCP receives report the peer's address, e.g. 555307EE reads the port.
   // A failed receive keeps its own error.
@@ -687,6 +714,8 @@ int XSocket::PollWSASendTo(bool wait, WSASendToData send_async_data,
   }
 
   if (result == X_ERROR_SUCCESS) {
+    AddSentTraffic(bytes_sent);
+
     if (send_async_data.overlapped) {
       send_async_data.overlapped->internal_high = bytes_sent;
     }
@@ -938,6 +967,8 @@ int XSocket::PollWSARecvFrom(bool wait, WSARecvFromData receive_async_data) {
   }
 
   if (result == X_ERROR_SUCCESS) {
+    AddReceivedTraffic(bytes_received);
+
     if (receive_async_data.from) {
       // Copy behavior from recvfrom.
       if (proto_ == X_IPPROTO_TCP) {
@@ -1330,7 +1361,11 @@ int XSocket::CancelOverlappedIO(uint32_t send_error) {
 // Send flags must be 0. They're accepted but ignored, e.g. MSG_OOB data is
 // sent as normal data, so don't pass them on.
 int XSocket::Send(const uint8_t* buf, uint32_t buf_len, uint32_t flags) {
-  return transport_->Send(buf, buf_len);
+  const int ret = transport_->Send(buf, buf_len);
+
+  AddSentTraffic(ret);
+
+  return ret;
 }
 
 int XSocket::SendTo(uint8_t* buf, uint32_t buf_len, uint32_t flags,
@@ -1364,6 +1399,7 @@ int XSocket::SendTo(uint8_t* buf, uint32_t buf_len, uint32_t flags,
   int ret =
       transport_->SendTo(buf, buf_len, addr_ptr, to ? sizeof(sockaddr_in) : 0);
 
+  AddSentTraffic(ret);
   BindImplicitly();
 
   return ret;

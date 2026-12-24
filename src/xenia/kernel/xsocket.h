@@ -10,6 +10,7 @@
 #ifndef XENIA_KERNEL_XSOCKET_H_
 #define XENIA_KERNEL_XSOCKET_H_
 
+#include <atomic>
 #include <cstring>
 #include <future>
 #include <map>
@@ -143,6 +144,13 @@ struct WSARecvFromData {
   XWSAOVERLAPPED* overlapped;
 };
 
+struct XSocketTraffic {
+  std::atomic<uint64_t> bytes_sent = 0;
+  std::atomic<uint64_t> bytes_received = 0;
+  std::atomic<uint32_t> packets_sent = 0;
+  std::atomic<uint32_t> packets_received = 0;
+};
+
 class XSocket : public XObject {
  public:
   static const XObject::Type kObjectType = XObject::Type::Socket;
@@ -228,6 +236,9 @@ class XSocket : public XObject {
   static uint32_t XWSAGetLastError();
   static void XWSASetLastError(uint32_t error);
 
+  static const XSocketTraffic& traffic() { return traffic_; }
+  static void ResetTraffic();
+
  private:
   XSocket(KernelState* kernel_state,
           std::unique_ptr<SocketTransport> transport);
@@ -284,6 +295,11 @@ class XSocket : public XObject {
   int CancelOverlappedIO(uint32_t send_error);
 
   void BindImplicitly();
+
+  static inline XSocketTraffic traffic_;
+
+  static void AddSentTraffic(int bytes);
+  static void AddReceivedTraffic(int bytes);
 
   int WSASelectWrite(bool wait, X_WSA_ERROR* error);
 

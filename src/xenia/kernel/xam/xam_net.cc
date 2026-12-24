@@ -232,18 +232,43 @@ void XamFreeToken_entry(pointer_t<XAM_RELYING_PARTY_TOKEN> token_ptr) {
 }
 DECLARE_XAM_EXPORT1(XamFreeToken, kNetworking, kImplemented);
 
+template <typename T>
+static uint32_t WriteXNetOption(const T& value, void* buffer_ptr,
+                                xe::be<uint32_t>* buffer_size) {
+  const bool is_too_small = *buffer_size < sizeof(T);
+
+  *buffer_size = sizeof(T);
+
+  if (is_too_small) {
+    return X_WSA_ERROR::X_WSAEMSGSIZE;
+  }
+
+  std::memcpy(buffer_ptr, &value, sizeof(T));
+
+  return X_ERROR_SUCCESS;
+}
+
 dword_result_t NetDll_XNetGetOpt_entry(dword_t caller, dword_t option_id,
                                        lpvoid_t buffer_ptr,
                                        lpdword_t buffer_size) {
-  assert_true(caller == 1);
+  const XSocketTraffic& traffic = XSocket::traffic();
+
   switch (option_id) {
-    case 1:
-      if (*buffer_size < sizeof(XNetStartupParams)) {
-        *buffer_size = sizeof(XNetStartupParams);
-        return X_WSA_ERROR::X_WSAEMSGSIZE;
-      }
-      std::memcpy(buffer_ptr, &xnet_startup_params, sizeof(XNetStartupParams));
-      return 0;
+    case XNET_OPTID_STARTUP_PARAMS:
+      return WriteXNetOption(xnet_startup_params, buffer_ptr, buffer_size);
+    // 424107D6 keeps reading these during online play.
+    case XNET_OPTID_CALLER_XMIT_BYTES:
+      return WriteXNetOption<xe::be<uint64_t>>(traffic.bytes_sent.load(),
+                                               buffer_ptr, buffer_size);
+    case XNET_OPTID_CALLER_XMIT_FRAMES:
+      return WriteXNetOption<xe::be<uint32_t>>(traffic.packets_sent.load(),
+                                               buffer_ptr, buffer_size);
+    case XNET_OPTID_CALLER_RECV_BYTES:
+      return WriteXNetOption<xe::be<uint64_t>>(traffic.bytes_received.load(),
+                                               buffer_ptr, buffer_size);
+    case XNET_OPTID_CALLER_RECV_FRAMES:
+      return WriteXNetOption<xe::be<uint32_t>>(traffic.packets_received.load(),
+                                               buffer_ptr, buffer_size);
     default:
       XELOGE("NetDll_XNetGetOpt: option {} unimplemented", option_id.value());
       return X_WSA_ERROR::X_WSAEINVAL;
@@ -2711,6 +2736,7 @@ void ResetXNetState() {
   initialized_xnet_ = false;
   winsock_reference_count_ = 0;
   xnet_startup_params = {};
+  XSocket::ResetTraffic();
   EXPLICIT_XBOXLIVE_KEY = false;
   download_mode_ = X_BACKGROUND_DOWNLOAD_MODE::AUTO;
 }
