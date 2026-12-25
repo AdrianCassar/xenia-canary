@@ -99,10 +99,10 @@ class SessionObjectJSON : public BaseObjectJSON {
   }
 
   const xe::be<uint32_t>& OpenPrivateSlotsCount() const {
-    return privateSlotsCount_;
+    return openPrivateSlotsCount_;
   }
   void OpenPrivateSlotsCount(const xe::be<uint32_t>& slots_count) {
-    privateSlotsCount_ = slots_count;
+    openPrivateSlotsCount_ = slots_count;
   }
 
   const xe::be<uint32_t>& FilledPublicSlotsCount() const {
