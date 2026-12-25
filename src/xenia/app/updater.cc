@@ -107,6 +107,9 @@ uint32_t Updater::GetRequest(const std::string& endpoint,
 
   if (result == CURLE_ABORTED_BY_CALLBACK) {
     XELOGI("Cancelled Request!");
+  } else if (result != CURLE_OK) {
+    XELOGE("Updater: Request failed, CURL Error Code: {} ({})",
+           static_cast<uint32_t>(result), curl_easy_strerror(result));
   }
 
   long response_code = 0;
@@ -608,7 +611,7 @@ uint32_t Updater::DownloadFile(
           WriteResponseToFileCallback, CURLOPT_WRITEDATA, &target,
           CURLOPT_NOPROGRESS, 0L, CURLOPT_XFERINFODATA, &callback_data,
           CURLOPT_XFERINFOFUNCTION, CurlProgressCallback,
-          CURLOPT_LOW_SPEED_LIMIT, 1024L, CURLOPT_LOW_SPEED_TIME, 30L);
+          CURLOPT_LOW_SPEED_LIMIT, 1L, CURLOPT_LOW_SPEED_TIME, 30L);
 
   if (!options_set) {
     file.close();
@@ -625,6 +628,9 @@ uint32_t Updater::DownloadFile(
 
   if (result == CURLE_ABORTED_BY_CALLBACK) {
     XELOGI("Download cancelled!");
+  } else if (result != CURLE_OK) {
+    XELOGE("Updater: Download failed, CURL Error Code: {} ({})",
+           static_cast<uint32_t>(result), curl_easy_strerror(result));
   }
 
   file.flush();
@@ -635,6 +641,10 @@ uint32_t Updater::DownloadFile(
       response_code != HTTP_STATUS_CODE::HTTP_OK) {
     std::error_code ec;
     std::filesystem::remove(temporary_path, ec);
+
+    if (result == CURLE_OPERATION_TIMEDOUT) {
+      return HTTP_STATUS_CODE::HTTP_GATEWAY_TIMEOUT;
+    }
 
     if (result != CURLE_OK || info_result != CURLE_OK || !file_ok) {
       return kRequestError;

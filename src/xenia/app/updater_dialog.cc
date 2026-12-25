@@ -368,6 +368,10 @@ void UpdaterDialog::OnDraw(ImGuiIO& io) {
         std::string error_code = fmt::format(
             "Error Code: {}", static_cast<int32_t>(download_response_code_));
 
+        if (download_response_code_ == HTTP_STATUS_CODE::HTTP_GATEWAY_TIMEOUT) {
+          error_code = "Download server timed out.";
+        }
+
         ImGui::TextUnformatted(dl_failed_desc.c_str());
         ImGui::TextUnformatted(error_code.c_str());
       }
